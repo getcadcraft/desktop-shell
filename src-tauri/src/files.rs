@@ -203,6 +203,9 @@ impl Grants {
             // 0.11 ORS.27: the drawing's own lock file beside a file the person opened (`Plan.dwg` → `Plan.dwg.cclock`),
             // so "open somewhere else, by whom" works without picking the folder. Only that one sibling.
             || crate::lock_ops::lock_target(&n).is_some_and(|base| l.files.iter().any(|f| f == base))
+            // ORS2.10: the other program's `<stem>.dwl` / `<stem>.dwl2` beside a granted `<stem>.dwg` (any case of the
+            // endings), so the lock files other programs read can be written. Only those two siblings.
+            || crate::lock_ops::foreign_lock_granted(&n, l.files.iter())
     }
 }
 
@@ -835,6 +838,37 @@ mod tests {
         assert!(!g.allows(&d.join("lone/other.dwg")), "any other file brings only itself");
         let again = Grants::load(Some(store));
         assert!(again.allows(&f) && again.allows(&folder.join("x")), "grants survive a restart");
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn foreign_lock_files_only_beside_a_granted_drawing() {
+        // ORS2.10
+        let d = tmp("foreign");
+        let g = Grants::load(None);
+        let plan = d.join("Plan.dwg");
+        assert!(!g.allows(&d.join("Plan.dwl")), "nothing granted yet");
+        g.grant_file(&plan);
+        g.grant_file(&d.join("Big.DWG"));
+        g.grant_file(&d.join("notes.dxf"));
+        assert!(g.allows(&d.join("Plan.dwl")) && g.allows(&d.join("Plan.dwl2")));
+        assert!(g.allows(&d.join("Plan.DWL")) && g.allows(&d.join("Plan.Dwl2")), "endings in any case");
+        assert!(g.allows(&d.join("Big.dwl")) && g.allows(&d.join("Big.dwl2")), "a granted .DWG");
+        assert!(g.allows(&d.join("Plan.dwg.cclock")), "the own lock still works");
+        assert!(!g.allows(&d.join("Elsewhere.dwl")), "a drawing that was not granted");
+        assert!(!g.allows(&d.join("notes.dwl")), "a granted file that is not a drawing");
+        assert!(!g.allows(&d.join("Plan.dwl3")) && !g.allows(&d.join("Plan.dwl.bak")) && !g.allows(&d.join("Plan.dwlx")));
+        assert!(!g.allows(&d.join(".dwl")) && !g.allows(&d.join(".dwl2")), "a bare ending");
+        assert!(!g.allows(&d.join("sub/Plan.dwl")), "another folder");
+        assert!(!g.allows(&d.join("sub/../Plan.dwl")), "no .. escapes");
+        assert!(!g.allows(Path::new("Plan.dwl")), "relative");
+        // a granted folder is not needed, and a drawing in one folder does not open its neighbour's locks
+        g.grant_file(&d.join("a/One.dwg"));
+        assert!(!g.allows(&d.join("b/One.dwl")));
+        #[cfg(not(any(windows, target_os = "macos")))]
+        assert!(!g.allows(&d.join("plan.dwl")), "case-sensitive systems compare the stem exactly");
+        #[cfg(any(windows, target_os = "macos"))]
+        assert!(g.allows(&d.join("plan.dwl")), "case-folding systems compare the stem folded");
         std::fs::remove_dir_all(d).unwrap();
     }
 

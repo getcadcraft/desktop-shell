@@ -14,6 +14,10 @@
 //!   (/app) is read-only there, and Flatpak itself updates the app (`flatpak update`, the software centre). A straight .deb or
 //!   AppImage on Linux keeps the feed updater like any other system. The updater stays in the source: a fork that wants it in a
 //!   Flatpak sets `FLATPAK_UPDATER_OFF` to false.
+//! - **.rpm: off** (owner 2026-11-29, RL.8): an .rpm install is updated by dnf / zypper from our signed repository, so the updater
+//!   never runs and never calls home (the edition then reads "rpm"). The .rpm carries a marker file named after its binary
+//!   (`/usr/share/cadcraft-package/<binary>.rpm`, written by stores/linux/build.mjs); the .deb and AppImage have none and keep
+//!   the feed updater. A fork that wants it in an .rpm sets `RPM_UPDATER_OFF` to false.
 //!
 //! - **Off unless the build has a feed and a key** (feed / notify): `shell.json` `updates {endpoint, pubkey, auto, edition}` is
 //!   written by build.mjs only when CC_UPDATE_PUBKEY is set. Without it there is no updater and the app never calls home. A
@@ -120,6 +124,22 @@ pub fn in_flatpak() -> bool {
     cfg!(target_os = "linux") && (std::env::var_os("FLATPAK_ID").is_some() || std::path::Path::new("/.flatpak-info").exists())
 }
 
+/// An .rpm install has no in-app updater (owner 2026-11-29): dnf / zypper update it from our repository. A fork can turn it back on.
+pub const RPM_UPDATER_OFF: bool = true;
+
+/// Where an .rpm install leaves its marker: one file per binary, so Studio and SuperCad Studio never share (and so never conflict on) one.
+pub fn rpm_marker(exe_name: &str) -> std::path::PathBuf {
+    std::path::Path::new("/usr/share/cadcraft-package").join(format!("{exe_name}.rpm"))
+}
+
+/// Running from an installed .rpm: this binary's marker exists. Never inside a Flatpak or an AppImage (their files are not the rpm's).
+pub fn in_rpm() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("APPIMAGE").is_none()
+        && !in_flatpak()
+        && std::env::current_exe().ok().and_then(|e| e.file_name().map(|n| n.to_string_lossy().into_owned())).is_some_and(|n| rpm_marker(&n).exists())
+}
+
 /// `source_for`, then off inside a Flatpak. `flatpak` is passed in, so the rule is testable on any system.
 pub fn source_on(cfg: Option<&UpdateConfig>, portable: bool, packaged: bool, flatpak: bool) -> Option<Source> {
     if flatpak && FLATPAK_UPDATER_OFF {
@@ -192,6 +212,8 @@ pub struct Updates {
     busy: Mutex<bool>,
     /// 0.11 FX.138: running inside a Flatpak (Settings › Updates says Flatpak updates this copy).
     flatpak: bool,
+    /// 0.12 RL.8: running from an .rpm (dnf / zypper update this copy).
+    rpm: bool,
 }
 
 #[derive(Serialize)]
@@ -215,6 +237,8 @@ pub struct UpdateStatus {
     last: Option<LastCheck>,
     /// 0.11 FX.138: inside a Flatpak sandbox (the edition then reads "flatpak"): Flatpak updates this copy, not Studio.
     flatpak: bool,
+    /// 0.12 RL.8: an .rpm install (the edition then reads "rpm"): dnf / zypper update this copy, not Studio.
+    rpm: bool,
 }
 
 fn now_ms() -> u64 {
@@ -223,12 +247,17 @@ fn now_ms() -> u64 {
 
 impl Updates {
     pub fn new(cfg: Option<UpdateConfig>, portable: bool, prefs_file: Option<PathBuf>) -> Self {
-        Self::new_for(cfg, portable, prefs_file, in_flatpak())
+        Self::new_with(cfg, portable, prefs_file, in_flatpak(), in_rpm())
     }
     /// `new` with the Flatpak answer given, so tests can run both cases on any computer.
+    #[cfg(test)]
     pub fn new_for(cfg: Option<UpdateConfig>, portable: bool, prefs_file: Option<PathBuf>, flatpak: bool) -> Self {
+        Self::new_with(cfg, portable, prefs_file, flatpak, false)
+    }
+    /// `new` with the Flatpak and .rpm answers given.
+    pub fn new_with(cfg: Option<UpdateConfig>, portable: bool, prefs_file: Option<PathBuf>, flatpak: bool, rpm: bool) -> Self {
         let packaged = package::packaged();
-        let source = source_on(cfg.as_ref(), portable, packaged, flatpak);
+        let source = if rpm && RPM_UPDATER_OFF { None } else { source_on(cfg.as_ref(), portable, packaged, flatpak) };
         // A test build only (`test`, never published): CC_UPDATES_ROUTE=store|appinstaller|sideloaded forces the route, so the
         // Store's code path can be run on a sideloaded package (it is not a Store install, so the Store has nothing for it).
         #[cfg(windows)]
@@ -243,7 +272,7 @@ impl Updates {
         #[cfg(not(windows))]
         let route = None;
         let prefs = prefs_file.as_ref().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Updates { cfg, source, route, prefs_file, prefs: Mutex::new(prefs), busy: Mutex::new(false), flatpak }
+        Updates { cfg, source, route, prefs_file, prefs: Mutex::new(prefs), busy: Mutex::new(false), flatpak, rpm }
     }
     /// Automatic checks are ours for every edition with our endpoint behind it: feed, notify and the website MSIX (App
     /// Installer reads the same service). The Store package follows the Store; a sideloaded package has no source.
@@ -301,6 +330,10 @@ impl Updates {
         if self.flatpak {
             return "flatpak".into();
         }
+        // 0.12 RL.8: the .rpm carries the same shell.json as the .deb ("linux"): name what it really is.
+        if self.rpm {
+            return "rpm".into();
+        }
         let e = self.cfg.as_ref().map(|c| c.edition.clone()).unwrap_or_default();
         if let Some(e) = resolve_edition(&e, std::env::var_os("APPIMAGE").is_some()) {
             return e;
@@ -328,6 +361,7 @@ impl Updates {
             busy: *self.busy.lock().unwrap(),
             last: self.prefs.lock().unwrap().last.clone(),
             flatpak: self.flatpak,
+            rpm: self.rpm,
         }
     }
 }
@@ -573,6 +607,20 @@ mod tests {
         assert!(up.flatpak && up.edition() == "flatpak", "0.11 FX.138: Settings names the edition Flatpak");
         let deb = Updates::new_for(Some(cfg("https://getcadcraft.com/x?edition=linux", "key", false)), false, None, false);
         assert!(!deb.flatpak && deb.edition() != "flatpak", "a straight install keeps its own edition");
+    }
+
+    #[test]
+    fn an_rpm_has_no_updater_and_says_so_but_deb_and_appimage_keep_theirs() {
+        let c = cfg("https://getcadcraft.com/api/v1/updates/{{target}}/{{arch}}/{{current_version}}?edition=linux", "key", false);
+        let rpm = Updates::new_with(Some(c.clone()), false, None, false, true);
+        assert!(rpm.source.is_none() && !rpm.auto(), "RL.8: dnf / zypper update an .rpm, so no source and no automatic check");
+        assert!(rpm.rpm && rpm.edition() == "rpm", "Settings names the edition rpm");
+        let deb = Updates::new_with(Some(c.clone()), false, None, false, false);
+        assert_eq!(deb.source, Some(Source::Feed), ".deb: unchanged");
+        assert!(!deb.rpm && deb.edition() != "rpm");
+        let fp = Updates::new_with(Some(c), false, None, true, false);
+        assert!(fp.source.is_none() && fp.edition() == "flatpak", "the Flatpak keeps its own edition");
+        assert_eq!(rpm_marker("cadcraft-studio"), std::path::PathBuf::from("/usr/share/cadcraft-package/cadcraft-studio.rpm"));
     }
 
     #[test]

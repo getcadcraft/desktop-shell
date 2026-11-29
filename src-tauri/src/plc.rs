@@ -6,6 +6,10 @@
 //! the person's own tunnel or proxy, never through a port we open to the network), reads whole Modbus TCP frames, keeps each until the page answers it
 //! (plc-link.js polls), and writes the answer back. It knows nothing about registers or coils: the page decides every answer.
 //!
+//! Framing (0.12 TW.14): the listener cuts the stream either as Modbus TCP (MBAP header, the default) or as TPKT (RFC 1006: version 3, a reserved byte,
+//! a 16-bit length that counts the whole frame), which is what Siemens S7 rides on (ISO transport / COTP inside, then S7; the page's s7.js reads those).
+//! The framing is chosen at start and holds for every connection until stop. TPKT frames are 7 to 1024 bytes.
+//!
 //! Limits: at most 4 connections, 64 frames waiting, a frame is at most 260 bytes (MBAP header 7 + PDU 253), the page has 2 s to answer one, an idle
 //! connection is dropped after 60 s, a frame whose protocol id is not 0 or whose length field does not fit ends the connection. Frames are not stored
 //! after they are answered. Nothing is logged but counts.
@@ -25,6 +29,38 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 pub const MAX_FRAME: usize = 260;
+/// The largest TPKT frame the listener takes (TW.14: the page agrees a PDU of at most 480 bytes, and a COTP TPDU size of at most 1024).
+pub const MAX_TPKT: usize = 1024;
+
+/// How the listener cuts the byte stream into frames.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Framing {
+    Modbus,
+    Tpkt,
+}
+impl Framing {
+    /// 'modbus' (or nothing) and 'tpkt'; anything else is refused.
+    pub fn parse(s: Option<&str>) -> Result<Framing, &'static str> {
+        match s.unwrap_or("modbus") {
+            "modbus" | "" => Ok(Framing::Modbus),
+            "tpkt" => Ok(Framing::Tpkt),
+            _ => Err("unknown framing (modbus or tpkt)"),
+        }
+    }
+    pub fn name(self) -> &'static str {
+        match self {
+            Framing::Modbus => "modbus",
+            Framing::Tpkt => "tpkt",
+        }
+    }
+    /// The answer sizes the page may give for this framing.
+    fn answer_fits(self, n: usize) -> bool {
+        match self {
+            Framing::Modbus => (8..=MAX_FRAME).contains(&n),
+            Framing::Tpkt => (7..=MAX_TPKT).contains(&n),
+        }
+    }
+}
 pub const MAX_CONNECTIONS: usize = 4;
 pub const MAX_WAITING: usize = 64;
 pub const ANSWER_WITHIN: Duration = Duration::from_secs(2);
@@ -41,6 +77,7 @@ struct Shared {
     stop: AtomicBool,
     conns: AtomicUsize,
     served: AtomicU64,
+    tpkt: AtomicBool, // the framing in force: false = Modbus TCP, true = TPKT
 }
 
 /// Ports below 1024 need privileges we do not ask for. 0 = any free port.
@@ -62,6 +99,48 @@ pub fn rest_of_frame(header: &[u8; 7]) -> Result<usize, &'static str> {
         return Err("length does not fit a Modbus frame");
     }
     Ok(len - 1)
+}
+
+/// What a TPKT header (RFC 1006) says about the rest of the frame: how many bytes follow the 4-byte header, or why the connection must end.
+pub fn tpkt_rest(header: &[u8; 4]) -> Result<usize, &'static str> {
+    if header[0] != 3 || header[1] != 0 {
+        return Err("not a TPKT version 3 header");
+    }
+    let len = ((header[2] as usize) << 8) | header[3] as usize; // the whole frame, header included
+    if len < 7 || len > MAX_TPKT {
+        return Err("length does not fit a TPKT frame");
+    }
+    Ok(len - 4)
+}
+
+/// Fill `buf` from the stream. Ok(false) = the other side closed before the first byte.
+fn read_head<R: Read>(r: &mut R, buf: &mut [u8]) -> std::io::Result<bool> {
+    let mut got = 0;
+    while got < buf.len() {
+        match r.read(&mut buf[got..]) {
+            Ok(0) => {
+                return if got == 0 { Ok(false) } else { Err(std::io::Error::new(ErrorKind::UnexpectedEof, "cut-off header")) };
+            }
+            Ok(n) => got += n,
+            Err(e) if e.kind() == ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(true)
+}
+
+/// Read one whole TPKT frame (header + the rest). Ok(None) = the other side closed cleanly between frames.
+pub fn read_tpkt_frame<R: Read>(r: &mut R) -> std::io::Result<Option<Vec<u8>>> {
+    let mut head = [0u8; 4];
+    if !read_head(r, &mut head)? {
+        return Ok(None);
+    }
+    let rest = tpkt_rest(&head).map_err(|m| std::io::Error::new(ErrorKind::InvalidData, m))?;
+    let mut frame = Vec::with_capacity(4 + rest);
+    frame.extend_from_slice(&head);
+    frame.resize(4 + rest, 0);
+    r.read_exact(&mut frame[4..])?;
+    Ok(Some(frame))
 }
 
 /// Read one whole frame (header + PDU). Ok(None) = the other side closed cleanly between frames.
@@ -93,8 +172,13 @@ pub struct Hub {
 }
 
 impl Hub {
-    /// Listen on 127.0.0.1:port (0 = any free port). → the port. A second start while one runs is an error (stop first).
+    /// Listen on 127.0.0.1:port (0 = any free port), Modbus TCP framing. → the port. A second start while one runs is an error (stop first).
     pub fn start(&self, port: u16) -> Result<u16, String> {
+        self.start_with(port, Framing::Modbus)
+    }
+
+    /// Listen with the given framing (TW.14: Tpkt for Siemens S7).
+    pub fn start_with(&self, port: u16, framing: Framing) -> Result<u16, String> {
         let mut slot = self.local.lock().map_err(|_| "poisoned".to_string())?;
         if slot.is_some() {
             return Err("already listening".into());
@@ -103,6 +187,7 @@ impl Hub {
         l.set_nonblocking(true).map_err(|e| e.to_string())?;
         let addr = l.local_addr().map_err(|e| e.to_string())?;
         self.shared.stop.store(false, Ordering::SeqCst);
+        self.shared.tpkt.store(framing == Framing::Tpkt, Ordering::SeqCst);
         let sh = self.shared.clone();
         thread::spawn(move || accept_loop(l, sh));
         *slot = Some(addr);
@@ -120,6 +205,15 @@ impl Hub {
         self.shared.answered.notify_all();
     }
 
+    /// The framing in force (the last start's).
+    pub fn framing(&self) -> Framing {
+        if self.shared.tpkt.load(Ordering::SeqCst) {
+            Framing::Tpkt
+        } else {
+            Framing::Modbus
+        }
+    }
+
     pub fn listening(&self) -> Option<SocketAddr> {
         self.local.lock().ok().and_then(|s| *s)
     }
@@ -135,7 +229,7 @@ impl Hub {
     /// The page's answer to frame `id` (None = it gives none: the PLC's request times out, as with a real device).
     pub fn respond(&self, id: u64, bytes: Option<Vec<u8>>) {
         if let Some(b) = &bytes {
-            if b.len() < 8 || b.len() > MAX_FRAME {
+            if !self.framing().answer_fits(b.len()) {
                 self.shared.answers.lock().map(|mut m| m.insert(id, None)).ok();
                 self.shared.answered.notify_all();
                 return;
@@ -190,9 +284,10 @@ fn serve(mut s: TcpStream, sh: &Arc<Shared>) {
     let _ = s.set_read_timeout(Some(IDLE_AFTER));
     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
     while !sh.stop.load(Ordering::SeqCst) {
-        let frame = match read_frame(&mut s) {
+        let got = if sh.tpkt.load(Ordering::SeqCst) { read_tpkt_frame(&mut s) } else { read_frame(&mut s) };
+        let frame = match got {
             Ok(Some(f)) => f,
-            _ => break, // closed, idle too long, or not Modbus
+            _ => break, // closed, idle too long, or not the framing in force
         };
         let id = sh.next.fetch_add(1, Ordering::SeqCst) + 1;
         {
@@ -342,13 +437,15 @@ mod commands {
     #[derive(Serialize)]
     pub struct PlcStarted {
         pub port: u16,
+        pub framing: &'static str, // TW.14: the page checks this, so it never sends S7 through a Studio that cuts Modbus
     }
 
     /// Start listening (computers only). Ports below 1024 need privileges we do not ask for: refused here with a plain message.
     #[tauri::command]
-    pub fn cc_plc_start(hub: State<'_, Hub>, port: u16) -> Result<PlcStarted, String> {
+    pub fn cc_plc_start(hub: State<'_, Hub>, port: u16, framing: Option<String>) -> Result<PlcStarted, String> {
         listen_port_ok(port).map_err(|m| m.to_string())?;
-        hub.start(port).map(|port| PlcStarted { port })
+        let f = Framing::parse(framing.as_deref()).map_err(|m| m.to_string())?;
+        hub.start_with(port, f).map(|port| PlcStarted { port, framing: f.name() })
     }
 
     #[tauri::command]
@@ -764,6 +861,89 @@ mod tests {
         thread::sleep(Duration::from_millis(100));
         assert_eq!(hub.connections(), MAX_CONNECTIONS);
         drop(held);
+        hub.stop();
+    }
+
+    // ---- TW.14: TPKT framing (RFC 1006) for Siemens S7 -------------------------------------------------------------------------------------------
+    /// A COTP connection request in TPKT (22 bytes): the first thing an S7 client sends.
+    fn cotp_cr() -> Vec<u8> {
+        vec![3, 0, 0, 22, 17, 0xe0, 0, 0, 0, 1, 0, 0xc0, 1, 0x0a, 0xc1, 2, 1, 0, 0xc2, 2, 1, 2]
+    }
+    fn cotp_cc(f: &[u8]) -> Option<Vec<u8>> {
+        // the page stand-in: a connection confirm the same length, their reference echoed
+        let mut a = f.to_vec();
+        a[5] = 0xd0;
+        a[6] = f[8];
+        a[7] = f[9];
+        a[8] = 0;
+        a[9] = 1;
+        Some(a)
+    }
+
+    #[test]
+    fn tpkt_header_rules() {
+        assert_eq!(tpkt_rest(&[3, 0, 0, 22]), Ok(18));
+        assert_eq!(tpkt_rest(&[3, 0, 0, 7]), Ok(3), "the smallest: header + a 3-byte COTP data header");
+        assert!(tpkt_rest(&[2, 0, 0, 22]).is_err(), "version 2");
+        assert!(tpkt_rest(&[3, 1, 0, 22]).is_err(), "the reserved byte set");
+        assert!(tpkt_rest(&[3, 0, 0, 6]).is_err(), "shorter than a COTP header");
+        assert!(tpkt_rest(&[3, 0, 4, 1]).is_err(), "1025 bytes is more than we take");
+        assert_eq!(tpkt_rest(&[3, 0, 4, 0]), Ok(1020));
+        assert_eq!(Framing::parse(None), Ok(Framing::Modbus));
+        assert_eq!(Framing::parse(Some("tpkt")), Ok(Framing::Tpkt));
+        assert!(Framing::parse(Some("s7")).is_err());
+        assert!(Framing::Tpkt.answer_fits(7) && Framing::Tpkt.answer_fits(1024) && !Framing::Tpkt.answer_fits(1025) && !Framing::Tpkt.answer_fits(6));
+        assert!(Framing::Modbus.answer_fits(8) && !Framing::Modbus.answer_fits(261));
+    }
+
+    #[test]
+    fn tpkt_frames_are_read_whole_even_in_pieces() {
+        struct Dribble(Vec<u8>, usize);
+        impl Read for Dribble {
+            fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+                if self.1 >= self.0.len() {
+                    return Ok(0);
+                }
+                b[0] = self.0[self.1];
+                self.1 += 1;
+                Ok(1)
+            }
+        }
+        let f = cotp_cr();
+        let mut two = f.clone();
+        two.extend_from_slice(&f);
+        let mut d = Dribble(two, 0);
+        assert_eq!(read_tpkt_frame(&mut d).unwrap().unwrap(), f);
+        assert_eq!(read_tpkt_frame(&mut d).unwrap().unwrap(), f, "two frames back to back come out as two");
+        assert!(read_tpkt_frame(&mut d).unwrap().is_none(), "then a clean close");
+        assert!(read_tpkt_frame(&mut Cursor::new(f[..10].to_vec())).is_err(), "cut-off body");
+        assert!(read_tpkt_frame(&mut Cursor::new(read_coil_frame(1))).is_err(), "a Modbus frame is not TPKT");
+    }
+
+    #[test]
+    fn a_tpkt_listener_passes_whole_frames_and_drops_modbus() {
+        let hub = Hub::default();
+        let port = hub.start_with(0, Framing::Tpkt).unwrap();
+        assert_eq!(hub.framing(), Framing::Tpkt);
+        let stop = responder(hub.clone(), cotp_cc);
+        let got = talk(port, &cotp_cr()).unwrap();
+        assert_eq!(got.len(), 22);
+        assert_eq!(&got[..6], &[3, 0, 0, 22, 17, 0xd0]);
+        assert_eq!(&got[6..10], &[0, 1, 0, 1], "their reference echoed, ours 1");
+        // a Modbus frame on the TPKT listener ends the connection without an answer
+        let mut c = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        c.set_read_timeout(Some(Duration::from_millis(1500))).unwrap();
+        c.write_all(&read_coil_frame(3)).unwrap();
+        let mut b = [0u8; 16];
+        assert!(matches!(c.read(&mut b), Ok(0) | Err(_)), "closed, nothing written back");
+        stop.store(true, Ordering::SeqCst);
+        hub.stop();
+        // started again without a framing it is Modbus as before
+        let port2 = hub.start(0).unwrap();
+        assert_eq!(hub.framing(), Framing::Modbus);
+        let stop2 = responder(hub.clone(), echo_ok);
+        assert_eq!(talk(port2, &read_coil_frame(4)).unwrap(), vec![0, 4, 0, 0, 0, 4, 1, 1, 1, 0]);
+        stop2.store(true, Ordering::SeqCst);
         hub.stop();
     }
 }

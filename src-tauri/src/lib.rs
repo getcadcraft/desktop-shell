@@ -27,6 +27,8 @@ mod machines;
 mod hostfetch;
 mod files;
 mod lock_ops;   // 0.8 SU.1058: create-only and remove for strict vault locks (used by files.rs)
+mod font_scan;  // ORS3.3: the fonts installed on this computer, read only inside the system's font folders (std only)
+mod sysfonts;   // ORS3.3: cc_system_fonts / cc_system_font_bytes over font_scan, for the PDF plot's text styles
 mod links;
 mod startlog;   // 0.9 FX.29: the start-up log a person can send
 #[cfg(target_os = "linux")]
@@ -346,6 +348,8 @@ pub fn run() {
             files::cc_remove_file,
             files::cc_stat,
             files::cc_list_dir,
+            sysfonts::cc_system_fonts,        // ORS3.3
+            sysfonts::cc_system_font_bytes,   // ORS3.3
             files::cc_launch_files,
             links::cc_links_launch,
             links::cc_launch_apps,
@@ -469,6 +473,14 @@ pub fn run() {
             live_net::cc_live_net_recv,
             #[cfg(desktop)]
             live_net::cc_live_net_close,
+            #[cfg(desktop)]
+            live_net::cc_live_net_writers,
+            #[cfg(desktop)]
+            live_net::cc_live_net_writer_ask,
+            #[cfg(desktop)]
+            live_net::cc_live_net_writer_revoke,
+            #[cfg(desktop)]
+            live_net::cc_live_net_write_log,
             #[cfg(desktop)]
             windows::cc_popup_restore,
             windows::cc_startlog_mark,
@@ -600,6 +612,10 @@ pub fn run() {
             #[cfg(desktop)]
             app.manage(live_net::Live::default());
             #[cfg(desktop)]
+            if let Some(f) = portable::data_file(app.handle(), "live-writers.txt") {
+                app.state::<live_net::Live>().set_store(f);
+            }
+            #[cfg(desktop)]
             app.manage(devices::Devices::default());
             #[cfg(desktop)]
             app.manage(popup_places::PopupState::new(portable::data_file(app.handle(), "popup-windows.txt")));
@@ -701,6 +717,8 @@ fn desktop_main_window<R: Runtime>(app: &AppHandle<R>, title: &str, suite: bool)
     let main = app_window(app, "main", WebviewUrl::CustomProtocol(protocol::start_url(first_page)), title);
     // Maximized on the very first start only; after that the window-state plugin (a portable copy: places.json) brings
     // back the person's own.
+    // 0.12: a single-app Studio's main window IS the app: its page's drag and drop must work (see app_window); the suite's main window is the hub and keeps the native file drop.
+    let main = if suite { main } else { main.disable_drag_drop_handler() };
     let main = match app.state::<windows::Suite>().place_for(app, "main").filter(|_| portable::is_portable()) {
         Some(p) => p.apply(main),
         None => main.inner_size(1440.0, 900.0).maximized(first_start),
@@ -771,6 +789,10 @@ pub(crate) fn app_window<'a, R: Runtime>(app: &'a AppHandle<R>, label: &str, url
         Some(d) => b.data_directory(d),
         None => b,
     };
+    // 0.12: tauri's native drop handler (a file dropped on the window, files::drop_on_window) makes WebView2 withhold every HTML5 drag-and-drop event from
+    // the page, so an app's own drags (a library item onto the plan, blocks, layer order, toolbar arranging) showed the drag cursor and then did nothing.
+    // Only the Studio hub needs the native hand-off (it opens a dropped file in an app); an app window takes a dropped file through its own page drop.
+    let b = if label.starts_with("app-") || label.starts_with("popup-") { b.disable_drag_drop_handler() } else { b };
     b.title(title)
         .initialization_script(&app.state::<ShellFlags>().0)
         .initialization_script(BRIDGE)
@@ -807,6 +829,7 @@ pub(crate) fn app_window<'a, R: Runtime>(app: &'a AppHandle<R>, label: &str, url
                 Some(d) => pb.data_directory(d),
                 None => pb,
             };
+            let pb = pb.disable_drag_drop_handler();   // 0.12: a pop-out panel's own drags (blocks, layers, toolbar arranging) need the page's drag-and-drop events
             match pb
                 .window_features(features)
                 .title(&popup_title)

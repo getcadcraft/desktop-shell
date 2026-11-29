@@ -160,20 +160,70 @@ pub fn cc_connect_which<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, c
     Ok(find_program(&cmd).map(|p| p.to_string_lossy().into_owned()))
 }
 
+/// The longest a `claude mcp …` line may take (`mcp list` starts every MCP server the person has, to check it).
+const RUN_WAIT: std::time::Duration = std::time::Duration::from_secs(45);
+
+/// The command that runs one allowed line. On Windows through `cmd /C` (Claude Code may be a .cmd shim), and with
+/// CREATE_NO_WINDOW: Studio has no console, so without it Windows opened an empty console window (titled after the program)
+/// for every run, again each time the hub looked (#1985).
+fn run_command(program: &Path, args: &[String]) -> std::process::Command {
+    #[cfg(windows)]
+    let mut c = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("cmd");
+        c.arg("/C").arg(program).args(args).creation_flags(CREATE_NO_WINDOW);
+        c
+    };
+    #[cfg(not(windows))]
+    let mut c = {
+        let mut c = std::process::Command::new(program);
+        c.args(args);
+        c
+    };
+    c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
+    c
+}
+
+/// CREATE_NO_WINDOW (winbase.h): the child gets no console window.
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+/// Run it, at most `wait`; a line that takes longer is stopped (with its children) and answered as code 1.
+fn run_bounded(mut c: std::process::Command, wait: std::time::Duration) -> Result<(i32, String), String> {
+    let child = c.spawn().map_err(|e| e.to_string())?;
+    let pid = child.id();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::Builder::new().name("cc-connect-run".into()).spawn(move || { let _ = tx.send(child.wait_with_output()); }).map_err(|e| e.to_string())?;
+    match rx.recv_timeout(wait) {
+        Ok(out) => {
+            let out = out.map_err(|e| e.to_string())?;
+            Ok((out.status.code().unwrap_or(1), format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))))
+        }
+        Err(_) => {
+            #[cfg(windows)]
+            {
+                use std::os::windows::process::CommandExt;
+                let _ = std::process::Command::new("taskkill").args(["/PID", &pid.to_string(), "/T", "/F"]).creation_flags(CREATE_NO_WINDOW).status();
+            }
+            #[cfg(not(windows))]
+            let _ = std::process::Command::new("kill").args(["-KILL", &pid.to_string()]).status();
+            Ok((1, format!("stopped after {} s without an answer", wait.as_secs())))
+        }
+    }
+}
+
+// async: a sync command runs on the main thread, and `claude mcp list` can take many seconds (it starts and checks every MCP
+// server, ours included, whose requests need this same main thread to reach the hub: the "Internal error" / "Server
+// unavailable" at the start of #1985). On a worker thread the windows and the control channel keep going meanwhile.
 #[tauri::command]
-pub fn cc_connect_run<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, crate::windows::Suite>, cmd: String, args: Vec<String>) -> Result<Value, String> {
+pub async fn cc_connect_run<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, crate::windows::Suite>, cmd: String, args: Vec<String>) -> Result<Value, String> {
     guard(&window, &suite)?;
     if !allowed_run(&cmd, &args) {
         return Err("not_allowed: that command line is not one Connect your AI runs".into());
     }
     let program = find_program(&cmd).ok_or("not_found: Claude Code is not on this computer's PATH")?;
-    #[cfg(windows)]
-    let out = std::process::Command::new("cmd").arg("/C").arg(&program).args(&args).output();
-    #[cfg(not(windows))]
-    let out = std::process::Command::new(&program).args(&args).output();
-    let out = out.map_err(|e| e.to_string())?;
-    let text = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
-    Ok(json!({ "code": out.status.code().unwrap_or(1), "out": text.chars().take(4000).collect::<String>() }))
+    let (code, text) = run_bounded(run_command(&program, &args), RUN_WAIT)?;
+    Ok(json!({ "code": code, "out": text.chars().take(4000).collect::<String>() }))
 }
 
 #[cfg(test)]
@@ -206,6 +256,26 @@ mod tests {
         assert!(allowed_file("C:\\Users\\me\\AppData\\Roaming\\Claude\\claude_desktop_config.json", &e));
         assert!(allowed_file("C:\\Users\\me\\.cursor\\mcp.json", &e));
         assert!(!allowed_file("C:/Users/me/.cursor/mcp.json", &e));
+    }
+
+    // #1985: a line runs off the main thread, bounded, and (Windows) with no console window
+    #[test]
+    fn a_run_is_bounded_and_answers_its_output() {
+        #[cfg(not(windows))]
+        {
+            let c = run_command(Path::new("/bin/sh"), &["-c".into(), "echo hi; echo err >&2; exit 3".into()]);
+            assert_eq!(run_bounded(c, RUN_WAIT).unwrap(), (3, "hi\nerr\n".into()));
+            let t = std::time::Instant::now();
+            let (code, out) = run_bounded(run_command(Path::new("/bin/sh"), &["-c".into(), "sleep 30".into()]), std::time::Duration::from_millis(300)).unwrap();
+            assert!(code == 1 && out.starts_with("stopped after") && t.elapsed() < std::time::Duration::from_secs(5));
+        }
+        #[cfg(windows)]
+        {
+            let (code, out) = run_bounded(run_command(Path::new("cmd"), &["/C".into(), "echo hi".into()]), RUN_WAIT).unwrap();
+            assert!(code == 0 && out.contains("hi"));
+            let (code, out) = run_bounded(run_command(Path::new("ping"), &["-n".into(), "30".into(), "127.0.0.1".into()]), std::time::Duration::from_millis(500)).unwrap();
+            assert!(code == 1 && out.starts_with("stopped after"));
+        }
     }
 
     #[test]

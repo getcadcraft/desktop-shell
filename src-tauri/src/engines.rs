@@ -1294,15 +1294,28 @@ mod commands {
         conf_path(app).ok().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| parse_conf(&t)).unwrap_or_default()
     }
 
+    /// `<program> --version`, read without a console window on Windows (Studio has none; without CREATE_NO_WINDOW each check
+    /// flashed one: the same fault as #1985 in connect.rs).
+    fn version_command(program: &Path) -> Command {
+        let mut c = Command::new(program);
+        c.arg("--version").stdin(Stdio::null());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            c.creation_flags(0x0800_0000);
+        }
+        c
+    }
+
     fn version_of(def: &EngineDef, program: &Path) -> Option<(u32, u32)> {
         match def.id {
             "blender" => {
-                let o = Command::new(program).arg("--version").stdin(Stdio::null()).output().ok()?;
+                let o = version_command(program).output().ok()?;
                 parse_blender_version(&String::from_utf8_lossy(&o.stdout))
             }
             "unreal" => program.ancestors().find_map(|a| a.file_name().and_then(|n| parse_unreal_folder(&n.to_string_lossy()))),
             "cantera" => {
-                let o = Command::new(program).arg("--version").stdin(Stdio::null()).output().ok()?;
+                let o = version_command(program).output().ok()?;
                 parse_python_version(&String::from_utf8_lossy(&o.stdout))
             }
             _ => None,

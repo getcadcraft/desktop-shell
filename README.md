@@ -29,9 +29,12 @@ desktop-shell/
                         summary() with the budget, text() for About's Copy / Save; 0.11: Studio's hub marks its stages, Settings shows the total)
     src/sync_badge.rs   0.11 SCF.9: the sync state outside the page (cadcraftDesktop.sync.state from the main window): dock label
                         (macOS), taskbar overlay dot (Windows), launcher count (Linux, where the desktop has one); std-only core
-    src/live_net.rs     0.11 XE.9: read-only device sockets for live data (cadcraftDesktop.liveNet): Modbus TCP reads, MQTT subscribe,
-                        BACnet Who-Is/ReadProperty; every byte the page sends is checked, a device off the private networks needs a yes;
-                        the protocols are the page's own codecs (lib/live); std-only core, tested alone with rustc --test --cfg standalone
+    src/live_net.rs     0.11 XE.9: device sockets for live data (cadcraftDesktop.liveNet): Modbus TCP, MQTT subscribe, BACnet Who-Is/ReadProperty,
+                        0.12 EC.19: OPC UA binary (security None); every byte the page sends is checked, a device off the private networks needs a yes.
+                        Read-only, except to a device the person NAMED and approved (address + port, a Studio dialog the page cannot answer; off by
+                        default; kept in live-writers.txt; every write logged to live-writes.log): Modbus 5/6/15/16 and the OPC UA Write service.
+                        Page side: liveNet.writers.{list,ask,revoke,log}. The protocols are the page's own codecs (lib/live, lib/opcuabin);
+                        std-only core, tested alone with rustc --test --cfg standalone
     src/lock_ops.rs     strict vault locks (0.8 SU.1058); 0.11 ORS.27: a granted file's own `<file>.cclock` is reachable (lock_target)
     src/control.rs      Studio's local MCP server (X.5): 127.0.0.1, token, Origin/Host rules → the hub window
     src/links.rs        Studio: ccstudio://join/… invite links and --app=<slug> shortcuts, handed to the hub (0.5)

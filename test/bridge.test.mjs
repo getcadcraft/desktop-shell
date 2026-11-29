@@ -613,6 +613,14 @@ ok(calls.some((c) => c.cmd === 'cc_set_fullscreen' && c.args.on === true), 'full
     ok(by('cc_live_net_open').port === null && by('cc_live_net_send').bytes.join() === '0,1,3' && by('cc_live_net_recv').waitMs === 5000, 'no port = the protocol default; bytes are bytes; the wait is at most 5 s');
     ok(/if \(mobile\) delete bridge\.liveNet/.test(src) && ['live_net::cc_live_net_open,', 'live_net::cc_live_net_send,', 'live_net::cc_live_net_recv,', 'live_net::cc_live_net_close,'].every((c) => lib.includes(c)) && /app\.manage\(live_net::Live::default\(\)\)/.test(lib), 'registered in lib.rs with its state; none on tablets');
   }
+  {
+    const r = mk({ cc_live_net_writers: [{ name: 'Press 3', host: '192.168.1.20', port: 502 }], cc_live_net_writer_ask: { name: 'Press 3', host: '192.168.1.20', port: 502 }, cc_live_net_writer_revoke: true, cc_live_net_write_log: [] });
+    const w = r.b.liveNet.writers, by = (c) => r.calls.find((x) => x[0] === c)[1];
+    ok(w && Object.isFrozen(w) && (await w.list())[0].name === 'Press 3', 'liveNet.writers.list() answers the devices writes are on for (0.12 EC.19)');
+    await w.ask({ name: 'Press 3', host: '192.168.1.20' }); await w.revoke({ host: '192.168.1.20', port: 502 }); await w.log(99999);
+    ok(by('cc_live_net_writer_ask').port === null && by('cc_live_net_writer_ask').name === 'Press 3' && by('cc_live_net_writer_revoke').port === 502 && by('cc_live_net_write_log').limit === 500, 'ask names the device; revoke and log are bounded');
+    ok(['writers', 'writer_ask', 'writer_revoke', 'write_log'].every((n) => lib.includes('live_net::cc_live_net_' + n + ',')), 'the four write-permission commands are registered in lib.rs');
+  }
   ok(/window\.ccEdition=window\.ccEdition\|\|/.test(lib) && /fn add_on_edition\(store: bool\)/.test(lib) && ['"desktop"', '"ms_store"', '"apple_store"', '"android_store"'].every((w) => lib.includes(w)), 'the flags script sets window.ccEdition before the page scripts (0.11 AK.1; the Library\'s edition words)');
   ok(/lock_ops::lock_target\(&n\)\.is_some_and\(\|base\| l\.files\.iter\(\)\.any\(\|f\| f == base\)\)/.test(files), 'Grants::allows lets a granted file\'s own .cclock through (and only a granted FILE: folders already cover their contents)');
 }

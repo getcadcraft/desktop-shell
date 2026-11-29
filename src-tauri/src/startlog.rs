@@ -166,6 +166,8 @@ pub fn page_loaded() {
 }
 
 /// A panic goes into the log (place and message), then on to the previous hook (the usual message and abort rules stay).
+/// Since 0.12 the release build unwinds: a panic that devices.rs catches (#2170) is logged here too, followed by its own
+/// "devices: … stopped" line, and Studio carries on.
 pub fn install_panic_hook() {
     let prev = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {

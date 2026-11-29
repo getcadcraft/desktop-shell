@@ -1,6 +1,6 @@
 [package]
 name = "cadcraft-desktop"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2021"
 license = "Apache-2.0"
 description = "CadCraft desktop shell: one app's browser edition in a system webview window (WebView2 on Windows)"
@@ -91,7 +91,10 @@ codegen-units = 1
 lto = true
 opt-level = "s"
 strip = true
-panic = "abort"
+# "unwind", not "abort" (0.12, suggestion #2170): with "abort" a panic anywhere, even on a background thread in a library
+# (hidapi listing HID devices on a Windows laptop), ends Studio at once, and catch_unwind / a thread's join cannot stop it.
+# src/devices.rs runs the device lists and readers on threads of their own and turns a panic there into an error.
+panic = "unwind"
 
 # Download "Save as" dialogs run on the UI thread with rfd's own synchronous dialog (same rfd as tauri-plugin-dialog).
 [target.'cfg(windows)'.dependencies]
@@ -131,3 +134,7 @@ webpki-roots = { path = "../patches/webpki-roots" }
 # wry on Android puts init scripts into HTML with dom_query when the WebView is too old for document-start scripts; its
 # selector engine is MPL-2.0, so the few calls wry makes come from our own crate (TB.2).
 dom_query = { path = "../patches/dom_query" }
+# hidapi 2.6.7's Windows backend panics ("Slice is not null terminated") while listing some computers' HID devices, which
+# stopped Studio 0.10/0.11 at start (suggestion #2170). The published crate with that fixed (upstream PR ruabmbua/hidapi-rs#189,
+# not released yet); drop the copy once a released hidapi has it.
+hidapi = { path = "../patches/hidapi" }

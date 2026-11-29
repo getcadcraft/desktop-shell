@@ -198,6 +198,39 @@ impl MidiParser {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// No device can take Studio down (0.12, suggestion #2170).
+//
+// Studio 0.10/0.11 ended on some Windows laptops 30-50 ms after the first paint: hidapi 2.6.7 panicked ("Slice is not null
+// terminated") over one built-in HID device while the page asked for the 3D mice, and the release profile's panic = "abort"
+// took the whole program with it. Now (a) the hidapi copy in patches/hidapi no longer panics there, (b) the release profile
+// unwinds, and (c) every list and every reader here runs on a thread of its own whose panic becomes an error: the device is
+// skipped, the start-up log says so, Studio carries on.
+
+/// Run `f` on a thread of its own and hand back what it returns; a panic in it becomes `Err("failed: …")`.
+pub fn guarded<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+    let worker = std::thread::Builder::new().name(name.into()).spawn(f).map_err(|e| format!("failed: {e}"))?;
+    worker.join().map_err(|p| format!("failed: {name} stopped: {}", panic_text(p.as_ref())))
+}
+
+/// The message a panic carried (the panic hook has already written its place to the start-up log).
+pub fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
+    let s = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned());
+    tidy_text(&s.unwrap_or_else(|| "a panic".into()))
+}
+
+fn tidy_text(s: &str) -> String {
+    s.chars().filter(|c| !c.is_control()).take(200).collect()
+}
+
+/// Write a line in the start-up log (the file a person sends us); stderr when this file is built alone.
+pub fn note(line: &str) {
+    #[cfg(not(standalone))]
+    crate::startlog::mark(&format!("devices: {line}"));
+    #[cfg(standalone)]
+    eprintln!("devices: {line}");
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The hub: one reader per device, one queue per window.
 
 struct Source<T> {
@@ -510,13 +543,37 @@ pub mod native {
         out
     }
 
+    /// The multi-axis controllers on this computer, listed on a thread of its own. When listing fails (a panic in hidapi over
+    /// one odd device, #2170) the list is empty this time, the start-up log says why, and Studio carries on. Never panics.
+    fn scan() -> Vec<(HidRow, CString)> {
+        match guarded("cc-hid-list", || HidApi::new().map(|api| hid_rows(&api)).map_err(|e| e.to_string())) {
+            Ok(Ok(rows)) => rows,
+            Ok(Err(e)) => { note(&format!("HID devices could not be listed ({})", tidy_text(&e))); Vec::new() }
+            Err(e) => { note(&format!("listing HID devices {e}; no 3D mouse until the next list")); Vec::new() }
+        }
+    }
+
     pub fn hid_list() -> Vec<HidRow> {
-        HidApi::new().map(|api| hid_rows(&api).into_iter().map(|(r, _)| r).collect()).unwrap_or_default()
+        scan().into_iter().map(|(r, _)| r).collect()
     }
 
     pub fn hid_start(id: &str, feed: Feed<Report>) -> Result<(), String> {
         let (id, (tx, rx)) = (id.to_string(), mpsc::channel::<Result<(), String>>());
         thread::Builder::new().name("cc-hid".into()).spawn(move || {
+            // a panic while opening or reading ends this reader only: the window hears "failed" or "gone" (#2170)
+            let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| hid_read(&id, &tx, &feed)));
+            if let Err(p) = run {
+                let e = format!("failed: the device reader stopped: {}", panic_text(p.as_ref()));
+                note(&format!("{id}: {e}"));
+                let _ = tx.send(Err(e));
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| feed.gone()));
+            }
+        }).map_err(|e| format!("failed: {e}"))?;
+        rx.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("failed: the device did not open in time".into()))
+    }
+
+    fn hid_read(id: &str, tx: &mpsc::Sender<Result<(), String>>, feed: &Feed<Report>) {
+        {
             let opened = (|| {
                 let api = HidApi::new().map_err(|e| format!("failed: {e}"))?;
                 let (_, path) = hid_rows(&api).into_iter().find(|(r, _)| r.id == id).ok_or_else(|| "gone: the device is not plugged in".to_string())?;
@@ -534,8 +591,7 @@ pub mod native {
                     Err(_) => { feed.gone(); return; }
                 }
             }
-        }).map_err(|e| format!("failed: {e}"))?;
-        rx.recv_timeout(Duration::from_secs(5)).unwrap_or_else(|_| Err("failed: the device did not open in time".into()))
+        }
     }
 
     fn midi_in() -> Option<MidiInput> {
@@ -545,11 +601,13 @@ pub mod native {
     }
 
     pub fn midi_list() -> Vec<MidiRow> {
-        let Some(m) = midi_in() else { return Vec::new() };
-        m.ports().iter().map(|p| {
-            let name = m.port_name(p).unwrap_or_default();
-            MidiRow { id: format!("midi:{}", p.id()), name: name.chars().take(120).collect(), manufacturer: String::new() }
-        }).collect()
+        guarded("cc-midi-list", || {
+            let Some(m) = midi_in() else { return Vec::new() };
+            m.ports().iter().map(|p| {
+                let name = m.port_name(p).unwrap_or_default();
+                MidiRow { id: format!("midi:{}", p.id()), name: name.chars().take(120).collect(), manufacturer: String::new() }
+            }).collect()
+        }).unwrap_or_else(|e| { note(&format!("MIDI inputs: {e}")); Vec::new() })
     }
 
     pub fn midi_start(id: &str, feed: Feed<MidiMsg>) -> Result<(), String> {
@@ -837,6 +895,20 @@ mod tests {
             assert!(l.contains("256f") || l.contains("256F") || (l.contains("idVendor}==\"046d\"") && l.contains("idProduct}==")), "{l}");
             assert!(!l.contains("MODE=") && !l.contains("GROUP=") && !l.contains("RUN"), "{l}");
         }
+    }
+
+    // #2170: a panic while listing devices (hidapi's "Slice is not null terminated") is an error for that list, never the
+    // end of Studio. (Studio's release profile unwinds for this; a test build always does.)
+    #[test]
+    fn a_panic_in_a_device_list_is_an_error_not_the_end() {
+        assert_eq!(guarded("cc-test-ok", || 7), Ok(7));
+        let e = guarded("cc-test-list", || -> Vec<HidRow> { panic!("Slice is not null terminated") }).unwrap_err();
+        assert_eq!(e, "failed: cc-test-list stopped: Slice is not null terminated");
+        let e = guarded("cc-test-fmt", || -> u8 { panic!("device {}\nat {}", 3, "x") }).unwrap_err();
+        assert_eq!(e, "failed: cc-test-fmt stopped: device 3at x");          // a String payload, control characters gone
+        let long = guarded("cc-test-long", || -> u8 { std::panic::panic_any(()) }).unwrap_err();
+        assert_eq!(long, "failed: cc-test-long stopped: a panic");          // a payload that is not text
+        assert!(panic_text(&"x".repeat(500)).len() == 200);
     }
 
     #[test]

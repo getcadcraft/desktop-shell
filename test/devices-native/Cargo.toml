@@ -19,3 +19,7 @@ midir = { version = "0.10", default-features = false }
 [target.'cfg(windows)'.dependencies]
 hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
 midir = { version = "0.10", default-features = false }
+
+# The same hidapi as the shell: 2.6.7 with the Windows listing fixed (suggestion #2170; src-tauri/Cargo.toml [patch.crates-io]).
+[patch.crates-io]
+hidapi = { path = "../../patches/hidapi" }

@@ -56,7 +56,8 @@ const rows = [];
 const bad = [];
 for (const id of shipped) {
   const p = pkgs.get(id);
-  const local = !p.source; // our own crates (patches/)
+  // our own crates (patches/); a published crate we carry with a fix (patches/hidapi) keeps its repository and its authors' name
+  const local = !p.source && !p.repository;
   const lic = p.license || (p.license_file ? `file:${p.license_file}` : 'NONE');
   const pick = choose(lic);
   if (!pick) bad.push(`${p.name} ${p.version}: ${lic}`);

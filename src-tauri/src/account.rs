@@ -378,10 +378,22 @@ pub fn cloud_path_allowed(path: &str) -> bool {
         && path.chars().all(|c| c.is_ascii_graphic())
 }
 
-/// The page's only way to the cloud: method + path in headers, body = raw bytes. Only the paths `cloud_path_allowed` lets by.
+/// 0.12 SD.1: a one-time address that signs the system browser in as this account for one account page (Manage account, Teams,
+/// License and billing). It is a sign-in for a browser, so only the suite's hub window may ask for it, never an app window or a page an
+/// add-on runs in (`cc_cloud_request` checks the window). Exact path, POST only, no query.
+fn hub_only_path(path: &str) -> bool {
+    path == "/api/v1/me/web-link"
+}
+
+fn hub_only_allowed(path: &str, method: &str, suite_on: bool, label: &str) -> bool {
+    hub_only_path(path) && method == "POST" && suite_on && label == "main"
+}
+
+/// The page's only way to the cloud: method + path in headers, body = raw bytes. Only the paths `cloud_path_allowed` lets by,
+/// and /api/v1/me/web-link from the hub window (SD.1).
 /// Answer (raw): 2 bytes status (big-endian) · 4 bytes length of a JSON header block · that JSON · the body.
 #[tauri::command(async)]
-pub fn cc_cloud_request<R: Runtime>(app: AppHandle<R>, acct: State<'_, Account>, request: Request<'_>) -> Result<Response, String> {
+pub fn cc_cloud_request<R: Runtime>(app: AppHandle<R>, window: tauri::WebviewWindow<R>, suite: State<'_, crate::windows::Suite>, acct: State<'_, Account>, request: Request<'_>) -> Result<Response, String> {
     if !acct.enabled {
         return Err("off: this build has no sign-in".into());
     }
@@ -389,7 +401,11 @@ pub fn cc_cloud_request<R: Runtime>(app: AppHandle<R>, acct: State<'_, Account>,
     let get = |k: &str| h.get(k).and_then(|v| v.to_str().ok()).map(String::from);
     let method = get("x-cc-method").unwrap_or_else(|| "GET".into()).to_uppercase();
     let path = get("x-cc-path").ok_or("missing path")?;
-    if !cloud_path_allowed(&path) {
+    if hub_only_path(&path) {
+        if !hub_only_allowed(&path, &method, suite.on, window.label()) {
+            return Err("not_allowed: only Studio's hub asks for a website sign-in".into());
+        }
+    } else if !cloud_path_allowed(&path) {
         return Err("not_allowed: only the sync API".into());
     }
     let token = acct.token().ok_or("signed_out: sign in to getcadcraft.com first")?;
@@ -471,6 +487,19 @@ mod tests {
             "/api/v1/account/addonsx", "/api/v1/account/addons/other", "/api/v1/account/database", "/addons/package/own-ai-key", "/addons/package/own-ai-key/0.11.0/x",
             "/addons/package/Own/0.11.0", "/addons/package/own-ai-key/v1.0.0", "/addons/package/../admin/0.11.0", "/addons/own-ai-key"] {
             assert!(!cloud_path_allowed(no), "{no}");
+        }
+    }
+
+    /// SD.1: the website sign-in address is for the suite's hub window only, POST only, that exact path; never through the general list.
+    #[test]
+    fn web_link_hub_only() {
+        assert!(!cloud_path_allowed("/api/v1/me/web-link"), "not on the list every window shares");
+        assert!(hub_only_allowed("/api/v1/me/web-link", "POST", true, "main"));
+        assert!(!hub_only_allowed("/api/v1/me/web-link", "POST", true, "app-cadcraft-1"), "an app window");
+        assert!(!hub_only_allowed("/api/v1/me/web-link", "POST", false, "main"), "a single-app build's main window (no hub)");
+        assert!(!hub_only_allowed("/api/v1/me/web-link", "GET", true, "main"), "GET");
+        for p in ["/api/v1/me/web-link?path=/admin", "/api/v1/me/web-link/", "/api/v1/me/web-linkx", "/api/v1/me/../me/web-link"] {
+            assert!(!hub_only_path(p) && !cloud_path_allowed(p), "{p}");
         }
     }
 

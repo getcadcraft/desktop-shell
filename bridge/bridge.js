@@ -24,8 +24,12 @@
  *   windows.focusHub()  windows.onChange(cb({type: opened|closed|focus, id}))      suite mode only (Studio; hub opens)
  *   windows.closeSelf()  (an app window closes itself; the hub is closed by the person)
  *   startLog {mark(stage), summary() → {windowBuiltMs, firstRequestMs, pageLoadedMs, moduleRunningMs, firstPaintMs, totalMs, …Budget}, text(previous)}  (0.10 PERF.18)
- *   liveNet.open({protocol: modbus|mqtt|bacnet, host, port?}) → id   send(id, bytes)   recv(id, waitMs) → Uint8Array   close(id)
- *     read-only device sockets (0.11 XE.9, live_net.rs gates every byte; computers only)
+ *   liveNet.open({protocol: modbus|mqtt|bacnet|opcua, host, port?}) → id   send(id, bytes)   recv(id, waitMs) → Uint8Array   close(id)
+ *     device sockets (0.11 XE.9, live_net.rs gates every byte; computers only). Read-only, except to a device the person named (0.12 EC.19):
+ *   liveNet.writers.list() → [{name, host, port}]  the devices writes are ON for (none by default)
+ *   liveNet.writers.ask({name, host, port?}) → {name, host, port}  Studio asks the person; only their yes turns writes on (rejects "not_allowed: …")
+ *   liveNet.writers.revoke({host, port?}) → bool    liveNet.writers.log(limit?) → [{at, device, protocol, what, outcome}]  every write, sent or refused
+ *     a write to any other device fails in send() with "writes_off: …" naming the setting (Device writes)
  *   sync.state({state, waiting, problems}) → the sync sign on the taskbar / dock (0.11 SCF.9; computers only; main window)
  *   popups.restore() → [block title]  the torn-off windows that were out when this window last closed (0.10 UI.4; computers only)
  *   windows.launchApps() → [slug] (each once)   windows.onLaunchApp(cb(slug))   hub only: the per-app shortcuts
@@ -389,6 +393,14 @@
     deviceName: async () => String((await call('cc_device_name')) || ''),
     stat: (path) => call('cc_stat', { path: String(path) }),
     listDir: (path) => call('cc_list_dir', { path: String(path) }),
+    // ORS3.3: the fonts installed on this computer, for the PDF plot. systemFonts() → [{ id, file, family, style, full, ps, size, ttc }]
+    // (kept by the shell; `true` makes the list again); systemFontBytes(id) → Uint8Array of one of them. The shell reads only font
+    // files inside the system's font folders: the page names an id from the list, never a path. Empty / refused on tablets.
+    systemFonts: async (refresh) => { const l = await call('cc_system_fonts', { refresh: !!refresh }); return Array.isArray(l) ? l : []; },
+    systemFontBytes: async (id) => {
+      const r = await call('cc_system_font_bytes', { id: Number(id) });
+      return r instanceof Uint8Array ? r : new Uint8Array(r);
+    },
     launchFiles: () => call('cc_launch_files'),
     onOpenFiles: (cb) => {
       listener = typeof cb === 'function' ? cb : null;
@@ -421,7 +433,7 @@
     }),
     // 0.8 SU.858 step 5 (plc.rs): a Modbus TCP socket on this computer for the Material flow add-on's PLC emulation. The page polls for frames and answers each one.
     plc: Object.freeze({
-      start: (port) => call('cc_plc_start', { port: Math.round(Number(port) || 0) }),
+      start: (port, framing) => call('cc_plc_start', { port: Math.round(Number(port) || 0), framing: framing === 'tpkt' ? 'tpkt' : null }),   // 0.12 TW.14: 'tpkt' for Siemens S7; answers { port, framing }
       poll: () => call('cc_plc_poll'),
       respond: (id, bytes) => call('cc_plc_respond', { id: Number(id), bytes: bytes === null || bytes === undefined ? null : Array.from(bytes, (b) => b & 255) }),
       stop: () => call('cc_plc_stop'),
@@ -439,6 +451,13 @@
       send: async (id, bytes) => { await call('cc_live_net_send', { id: Number(id), bytes: Array.from(bytes, (b) => b & 255) }); },
       recv: async (id, waitMs = 1000) => Uint8Array.from((await call('cc_live_net_recv', { id: Number(id), waitMs: Math.max(1, Math.min(5000, Math.round(Number(waitMs) || 1000))) })) || []),
       close: async (id) => !!(await call('cc_live_net_close', { id: Number(id) })),
+      // 0.12 EC.19, owner decision "Per device, opt-in": writes only to a device the person names and approves here (address + port), off by default.
+      writers: Object.freeze({
+        list: async () => (await call('cc_live_net_writers')) || [],
+        ask: async (o = {}) => call('cc_live_net_writer_ask', { name: String(o.name || ''), host: String(o.host || ''), port: o.port == null ? null : Math.round(Number(o.port) || 0) }),
+        revoke: async (o = {}) => !!(await call('cc_live_net_writer_revoke', { host: String(o.host || ''), port: o.port == null ? null : Math.round(Number(o.port) || 0) })),
+        log: async (limit = 100) => (await call('cc_live_net_write_log', { limit: Math.max(1, Math.min(500, Math.round(Number(limit) || 100))) })) || [],
+      }),
     }),
     links: Object.freeze({
       launch: () => call('cc_links_launch'),

@@ -379,7 +379,8 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Option<Value>, ()>, run: &Run
     if let Some(s) = run.sessions.lock().unwrap().get_mut(&session) {
         s.last = Instant::now();
     }
-    let answer = forward(&msg, &session).unwrap_or_else(|_| Some(rpc_err(&id, -32603, "Internal error")));
+    // #1985: say what happened (the hub page not loaded yet, or no answer in time); the bridge tries safe messages again by itself
+    let answer = forward(&msg, &session).unwrap_or_else(|_| Some(rpc_err(&id, -32603, "Internal error: Studio's hub did not answer (it may still be starting); try again in a moment")));
     let is_init = msg.get("method").and_then(|m| m.as_str()) == Some("initialize");
     let err_code = answer.as_ref().and_then(|a| a.get("error")).and_then(|e| e.get("code")).and_then(|c| c.as_i64());
     if (mcp && is_init && err_code.is_some()) || err_code == Some(-32002) {
