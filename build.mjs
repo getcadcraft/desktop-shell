@@ -749,6 +749,13 @@ for (const slug of slugs) {
   if (PACKED_APP) {
     run('zip', ['-qr', '-X', path.join(stage, 'app.zip'), '.'], { cwd: path.join(stage, 'app') });
     console.log(`   app.zip ${(fs.statSync(path.join(stage, 'app.zip')).size / 1048576).toFixed(0)} MB (installer carries the app folder as one zip; unpacked by the install hook)`);
+    // FX.709: the unpack step runs on real Windows before the installer is made (in WSL on a Windows PC; elsewhere it says "not checked").
+    // CC_SKIP_UNPACK_CHECK=1 skips it. A failed check stops the build: an installer that cannot unpack must never be staged.
+    if (process.env.CC_SKIP_UNPACK_CHECK !== '1') {
+      const uc = spawnSync('bash', [path.join(HERE, 'win-unpack-check.sh'), stage], { stdio: 'inherit' });
+      if (uc.status === 1) throw new Error('the Windows unpack check failed (win-unpack-check.sh): see the lines above');
+      if (uc.status !== 0) console.log('   !! the unpack step was NOT run on Windows here: run win-unpack-check.sh on a Windows PC before this installer is staged');
+    }
   }
   if (WV2_FIXED) {
     const wv = path.basename(path.resolve(WV2_FIXED)).match(/(\d+\.\d+\.\d+\.\d+)/)?.[1] || 'unknown version';
