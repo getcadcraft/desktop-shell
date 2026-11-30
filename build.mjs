@@ -334,16 +334,30 @@ function hooks(slug, name, exe, apps = [], packed = false) {
   if (packed) {
     // --packed-app: app.zip (the whole app folder) is the one resource; unpack it beside the program. The path goes in through an
     // environment variable so a quote in the install path cannot break the command. A failed unpack stops the install.
+    // 2026-11-30 (owner, a tester's "could not unpack its files (code 1)" on Windows): the unpack overwrites what RMDir could not remove
+    // (a file held by a scanner or a still-closing Studio), falls back to Windows' own tar.exe when PowerShell is blocked or fails, and the
+    // message says why. PowerShell's `$` is written `$$` (NSIS's literal dollar); no single quote inside the command (NSIS's delimiter).
     L.push('  DetailPrint "Unpacking the apps…"',
       '  RMDir /r "$INSTDIR\\app"',
+      '  CreateDirectory "$INSTDIR\\app"',
       '  System::Call \'Kernel32::SetEnvironmentVariable(t "CC_APP_ZIP", t "$INSTDIR\\app.zip")\'',
       '  System::Call \'Kernel32::SetEnvironmentVariable(t "CC_APP_DIR", t "$INSTDIR\\app")\'',
-      `  nsExec::ExecToLog 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory($env:CC_APP_ZIP, $env:CC_APP_DIR) } catch { Write-Output $_.Exception.Message; exit 1 }"'`,
+      `  nsExec::ExecToStack 'powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "try { Add-Type -AssemblyName System.IO.Compression.FileSystem; $$z = [System.IO.Compression.ZipFile]::OpenRead($$env:CC_APP_ZIP); try { foreach ($$e in $$z.Entries) { $$p = [System.IO.Path]::Combine($$env:CC_APP_DIR, $$e.FullName); if ($$e.FullName.EndsWith([char]47)) { [void][System.IO.Directory]::CreateDirectory($$p); continue }; [void][System.IO.Directory]::CreateDirectory([System.IO.Path]::GetDirectoryName($$p)); [System.IO.Compression.ZipFileExtensions]::ExtractToFile($$e, $$p, $$true) } } finally { $$z.Dispose() } } catch { Write-Output $$_.Exception.Message; exit 1 }"'`,
       '  Pop $R0',
+      '  Pop $R1',
+      '  ${If} $R0 != 0',
+      '    DetailPrint "PowerShell could not unpack the apps ($R0): $R1. Trying tar."',
+      '    nsExec::ExecToStack \'"$SYSDIR\\tar.exe" -xf "$INSTDIR\\app.zip" -C "$INSTDIR\\app"\'',
+      '    Pop $R0',
+      '    Pop $R2',
+      '    ${If} $R0 != 0',
+      '      StrCpy $R1 "$R1 / tar: $R2"',
+      '    ${EndIf}',
+      '  ${EndIf}',
       '  Delete "$INSTDIR\\app.zip"',
       '  ${If} $R0 != 0',
       '    RMDir /r "$INSTDIR\\app"',
-      `    MessageBox MB_OK|MB_ICONSTOP "${name} could not unpack its files (code $R0). The install did not finish; please run the installer again."`,
+      `    MessageBox MB_OK|MB_ICONSTOP "${name} could not unpack its files (code $R0).$\\r$\\n$\\r$\\n$R1$\\r$\\n$\\r$\\nThe install did not finish. Close ${name} if it is open, then run the installer again."`,
       '    Abort',
       '  ${EndIf}');
   }
