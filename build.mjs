@@ -321,6 +321,26 @@ function replaceHooks(names) {
 
 /** NSIS hook: polite file associations (W.4). Every type → "Open with"; `own` types → our default; `polite` types → our
  *  default only when nothing else claimed them. Uninstall takes back only what is still ours. */
+/** Paths under dir that Windows cannot create or would merge (same rules as the site's devshell/edition.php edition_unportable_names). */
+function unportableNames(dir) {
+  const bad = [], seen = new Map();
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const full = path.join(d, e.name), rel = path.relative(dir, full);
+      if (/[<>:"|?*\\\x00-\x1f]/.test(e.name)) bad.push(`${rel} (a character Windows does not allow)`);
+      else if (/^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i.test(e.name)) bad.push(`${rel} (a reserved Windows name)`);
+      else if (/[. ]$/.test(e.name)) bad.push(`${rel} (ends in a dot or a space)`);
+      if (rel.length > 180) bad.push(`${rel} (path over 180 characters)`);
+      const k = rel.toLowerCase();
+      if (seen.has(k)) bad.push(`${rel} (differs only by case from ${seen.get(k)})`);
+      seen.set(k, rel);
+      if (e.isDirectory()) walk(full);
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir);
+  return bad;
+}
+
 function hooks(slug, name, exe, apps = [], packed = false) {
   const f = APPS[slug].files;
   const types = APPS._types;
@@ -721,6 +741,10 @@ for (const slug of slugs) {
       fs.rmSync(png);
     }
   }
+  // FX.709 (0.12.0 and 0.12.1: apps/bimcraft/assets/help/img/addon:plant/ stopped every Windows install at the unpack): no package is
+  // built from an app folder that holds a name Windows cannot create. Every target, so the platforms never differ.
+  { const bad = unportableNames(path.join(stage, 'app'));
+    if (bad.length) throw new Error(`the app folder holds names Windows cannot create (fix them in the edition, then rebuild):\n  - ${bad.slice(0, 20).join('\n  - ')}`); }
   fs.writeFileSync(path.join(stage, 'hooks.nsh'), hooks(slug, name, exe, suiteApps, PACKED_APP));
   if (PACKED_APP) {
     run('zip', ['-qr', '-X', path.join(stage, 'app.zip'), '.'], { cwd: path.join(stage, 'app') });
