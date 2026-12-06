@@ -333,10 +333,18 @@ pub fn xvfb_args(displayfd: i32) -> Vec<String> {
 
 /// An executable file called `name` in one of the folders of `path` (separated by `:`).
 pub fn find_in_path(name: &str, path: &str) -> Option<PathBuf> {
+    path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join(name)).find(|p| is_executable_file(p))
+}
+
+/// A file with an execute bit (Unix). Headless runs are Linux only; on Windows (no execute bit) any file counts, so the shell still compiles there.
+#[cfg(unix)]
+fn is_executable_file(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
-    path.split(':').filter(|d| !d.is_empty()).map(|d| Path::new(d).join(name)).find(|p| {
-        std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
-    })
+    std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+}
+#[cfg(not(unix))]
+fn is_executable_file(p: &Path) -> bool {
+    std::fs::metadata(p).map(|m| m.is_file()).unwrap_or(false)
 }
 
 /// What Xvfb writes to the `-displayfd` pipe: the display number and a newline.
