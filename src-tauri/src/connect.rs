@@ -2,8 +2,9 @@
 //! Studio › Connect your AI, the native half (docs/AI-CONNECT-SPEC.md § 6; Track AC.2). The hub page (studio/hub) decides what to write
 //! with tools/mcp/clients.mjs; this file is the only file access that page has for AI apps' settings, and it is a FIXED list:
 //! the settings file of each known AI app (+ its dated backup and its temp file), that app's folder, the names of four programs to
-//! look for, and exactly three `claude mcp …` command lines. Anything else is refused. Only the hub window may ask, and only in the
-//! suite. The table below is the same as `CLIENTS` in clients.mjs (`node tools/mcp/test/connect-table.mjs` compares them).
+//! look for, and exactly three `claude mcp …` command lines (plus, FX.835, the one add line with `--root <folder>` for a shell with no hub;
+//! the folder is checked by `root_ok` and must exist). Anything else is refused. Only the `main` window may ask: the hub in the suite, the
+//! app's one window in a one-app shell (SuperCad Studio). The table below is the same as `CLIENTS` in clients.mjs (`node tools/mcp/test/connect-table.mjs` compares them).
 
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
@@ -77,16 +78,40 @@ pub fn allowed_dir(path: &str, e: &Env) -> bool {
     TABLE.iter().any(|row| dir_of(row, e) == path)
 }
 
-pub fn allowed_run(cmd: &str, args: &[String]) -> bool {
-    cmd == "claude" && RUNS.iter().any(|r| r.len() == args.len() && r.iter().zip(args).all(|(a, b)| a == b))
+/// FX.835, the hub-less add line (a one-app shell such as SuperCad Studio has no hub): the fixed `claude mcp add` words, then `--root`, then ONE folder.
+const ADD_ROOT: &[&str] = &["mcp", "add", "cadcraft", "--scope", "user", "--", "npx", "-y", "@getcadcraft/mcp", "--root"];
+
+/// A folder the file server may be pointed at: a full path (drive or root), no `..`, no character that means something to `cmd.exe` or a shell
+/// (& | < > ^ % " ! ; ` $), no control character, not a bare drive or root, no trailing separator. Whether it exists is checked where it is used.
+pub fn root_ok(p: &str) -> bool {
+    if p.is_empty() || p.len() > 400 || p.chars().any(|c| c.is_control() || "&|<>^%\"!;`$".contains(c)) {
+        return false;
+    }
+    if p.split(['/', '\\']).any(|s| s == "..") || p.ends_with('/') || p.ends_with('\\') {
+        return false;
+    }
+    let b = p.as_bytes();
+    let win = b.len() > 3 && b[0].is_ascii_alphabetic() && b[1] == b':' && b[2] == b'\\';
+    let unc = p.starts_with("\\\\") && p.len() > 3;
+    let unix = p.starts_with('/') && p.len() > 1;
+    win || unc || unix
 }
 
-fn guard<R: Runtime>(w: &WebviewWindow<R>, suite: &crate::windows::Suite) -> Result<(), String> {
-    if !suite.on {
-        return Err("off: not the suite".into());
-    }
-    if w.label() != "main" {
-        return Err("not_allowed: only the hub".into());
+pub fn allowed_run(cmd: &str, args: &[String]) -> bool {
+    cmd == "claude"
+        && (RUNS.iter().any(|r| r.len() == args.len() && r.iter().zip(args).all(|(a, b)| a == b))
+            || (args.len() == ADD_ROOT.len() + 1 && ADD_ROOT.iter().zip(args).all(|(a, b)| a == b) && root_ok(&args[ADD_ROOT.len()])))
+}
+
+/// Who may ask: the window labelled `main`. In the suite that is the hub; in a one-app shell (SuperCad Studio) it is the app's only window, and
+/// there is no hub to ask instead (FX.835). An app window of the suite, and every pop-out, is refused as before.
+pub fn may_ask(label: &str) -> bool {
+    label == "main"
+}
+
+fn guard<R: Runtime>(w: &WebviewWindow<R>, _suite: &crate::windows::Suite) -> Result<(), String> {
+    if !may_ask(w.label()) {
+        return Err("not_allowed: only the main window".into());
     }
     Ok(())
 }
@@ -225,6 +250,9 @@ pub async fn cc_connect_run<R: Runtime>(window: WebviewWindow<R>, suite: State<'
     if !allowed_run(&cmd, &args) {
         return Err("not_allowed: that command line is not one Connect your AI runs".into());
     }
+    if args.len() > ADD_ROOT.len() && !Path::new(&args[ADD_ROOT.len()]).is_dir() {
+        return Err("not_found: that folder does not exist".into());
+    }
     let program = find_program(&cmd).ok_or("not_found: Claude Code is not on this computer's PATH")?;
     let (code, text) = run_bounded(run_command(&program, &args), RUN_WAIT)?;
     Ok(json!({ "code": code, "out": text.chars().take(4000).collect::<String>() }))
@@ -309,5 +337,32 @@ mod tests {
         assert!(!allowed_run("claude", &a(&["mcp", "list", "&&", "rm"])));
         assert!(!allowed_run("sh", &a(&["mcp", "list"])));
         assert!(!allowed_run("codex", &a(&["mcp", "list"])));
+    }
+
+    // FX.835: the hub-less line takes one folder and nothing else
+    #[test]
+    fn the_root_line_takes_one_checked_folder() {
+        let a = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let line = |f: &str| { let mut v = a(ADD_ROOT); v.push(f.to_string()); v };
+        assert!(allowed_run("claude", &line("/home/me/Jobs")));
+        assert!(allowed_run("claude", &line("/home/me/My Jobs")));
+        assert!(allowed_run("claude", &line("C:\\Users\\me\\My Jobs")));
+        assert!(allowed_run("claude", &line("\\\\server\\share\\jobs")));
+        for bad in ["", "/", "relative/dir", "C:\\", "C:\\a\\", "/a/", "/a/../b", "C:\\a\\..\\b", "/a&b", "/a|b", "/a<b", "/a>b", "/a^b", "/a%b", "/a\"b", "/a!b", "/a;b", "/a`b", "/a$b", "/a\nb", "-y"] {
+            assert!(!allowed_run("claude", &line(bad)), "{bad:?}");
+        }
+        assert!(!allowed_run("claude", &line(&"/a".repeat(250))));
+        let mut two = line("/home/me/Jobs"); two.push("--allow".into());
+        assert!(!allowed_run("claude", &two));
+        assert!(!allowed_run("claude", &a(ADD_ROOT)));
+        let mut other = a(ADD_ROOT); other[6] = "sh".into(); other.push("/home/me".into());
+        assert!(!allowed_run("claude", &other));
+        assert!(!allowed_run("sh", &line("/home/me/Jobs")));
+    }
+
+    #[test]
+    fn the_one_app_window_may_ask_a_popout_may_not() {
+        assert!(may_ask("main"));
+        for l in ["", "popup-1", "markupcraft", "app-2", "Main"] { assert!(!may_ask(l), "{l:?}"); }
     }
 }
