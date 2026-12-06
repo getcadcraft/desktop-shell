@@ -23,13 +23,34 @@ export function settings(env = process.env) {
   return { base, cacheRoot, pubkey };
 }
 
-/** Can this machine run the Linux AppImage? → null (yes) or the reason, in words. */
-export function systemProblem({ platform = process.platform, arch = process.arch, env = process.env } = {}) {
+/** The sentence Studio itself prints (exit 3) when there is no Xvfb; here it is said before anything is downloaded. */
+export const XVFB_HINT = 'Studio needs Xvfb (a virtual display) to run with no screen. Install it: apt install xvfb (Debian, Ubuntu) or dnf install xorg-x11-server-Xvfb (Fedora).';
+
+/** Is this a headless start (no display, no person)? `--headless` before any `--`, or CADCRAFT_HEADLESS=1 in the environment. */
+export function isHeadless(args = [], env = process.env) {
+  const dd = args.indexOf('--');
+  const own = dd === -1 ? args : args.slice(0, dd);
+  if (own.includes('--headless')) return true;
+  return ['1', 'true', 'yes', 'on'].includes(String(env.CADCRAFT_HEADLESS || '').trim().toLowerCase());
+}
+
+/** Is an executable called `name` in one of the folders of PATH? */
+export function onPath(name, pathVar = process.env.PATH || '') {
+  for (const d of pathVar.split(':')) {
+    if (!d) continue;
+    try { fs.accessSync(path.join(d, name), fs.constants.X_OK); if (fs.statSync(path.join(d, name)).isFile()) return true; } catch { /* next folder */ }
+  }
+  return false;
+}
+
+/** Can this machine run the Linux AppImage? → null (yes) or the reason, in words. `headless`: no display is needed, Xvfb is. */
+export function systemProblem({ platform = process.platform, arch = process.arch, env = process.env, headless = false } = {}) {
   if (platform !== 'linux') {
     const where = platform === 'win32' ? 'Windows' : platform === 'darwin' ? 'macOS' : platform;
     return `This launcher is for Linux. For ${where}, download CadCraft Studio from ${SITE}/download, or use every app in your browser at ${SITE}/use.`;
   }
   if (arch !== 'x64') return `CadCraft Studio for Linux is built for 64-bit x86 (x86_64) only; this machine is ${arch}. Every app runs in your browser at ${SITE}/use.`;
+  if (headless) return onPath('Xvfb', env.PATH ?? '') ? null : XVFB_HINT;
   if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return 'No desktop session (DISPLAY or WAYLAND_DISPLAY is not set): Studio opens windows, so run this from a desktop.';
   return null;
 }
@@ -76,6 +97,13 @@ export function cached(s) {
 }
 
 const cmp = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+
+/** The first Studio that has --headless (FX.768). */
+export const HEADLESS_FROM = '0.13.0';
+/** A headless start on a Studio older than HEADLESS_FROM would open an ordinary window on a machine with no display: → the reason in words, else null. */
+export function headlessTooOld(version) {
+  return cmp(String(version || '0.0.0'), HEADLESS_FROM) < 0 ? `CadCraft Studio ${version} cannot run with --headless: that needs Studio ${HEADLESS_FROM} or newer. Try again when it is out (npx @getcadcraft/studio fetches the newest).` : null;
+}
 
 /** Download, check and store one release. Nothing is kept unless both checks pass. → path */
 export async function fetchRelease(s, rel, say = () => {}) {
@@ -139,13 +167,25 @@ export async function ensure(s, { offline = false, say = () => {} } = {}) {
   return { version: rel.version, path: p, fresh: true };
 }
 
-/** Start the AppImage with the person's arguments; resolves with its exit code. */
-export function run(appImage, args, { env = process.env, fuse = hasFuse() } = {}) {
+/** The signals that end this launcher and are handed on to Studio, so a stopped `npx` (a service, a container, an agent) stops Studio too. */
+export const FORWARD = ['SIGINT', 'SIGTERM', 'SIGHUP'];
+
+/** Start the AppImage with the person's arguments; resolves with its exit code. Studio's stdout and stderr are this process's own
+ *  (a headless Studio prints one line of JSON on stdout when its assistant server is up); no terminal or display is needed here. */
+export function run(appImage, args, { env = process.env, fuse = hasFuse(), proc = process } = {}) {
   const e = { ...env };
   if (!fuse) e.APPIMAGE_EXTRACT_AND_RUN = '1';   // AppImage runtime: unpack to a temp folder instead of mounting with FUSE
   return new Promise((resolve) => {
     const child = spawn(appImage, args, { stdio: 'inherit', env: e });
-    child.on('error', (err) => { console.error(`cadcraft-studio: could not start Studio: ${err.message}`); resolve(1); });
-    child.on('exit', (code, sig) => resolve(code ?? (sig ? 1 : 0)));
+    let forwarded = false;
+    const handlers = FORWARD.map((sig) => {
+      const h = () => { forwarded = true; try { child.kill(sig); } catch { /* already gone */ } };
+      proc.on(sig, h);
+      return [sig, h];
+    });
+    const done = (code) => { for (const [sig, h] of handlers) proc.off(sig, h); resolve(code); };
+    child.on('error', (err) => { console.error(`cadcraft-studio: could not start Studio: ${err.message}`); done(1); });
+    // Ended by the signal this launcher handed on: that is a clean stop, not a failure.
+    child.on('exit', (code, sig) => done(code ?? (sig ? (forwarded ? 0 : 1) : 0)));
   });
 }

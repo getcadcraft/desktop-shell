@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // npx @getcadcraft/studio [options] [files…] — see README.md.
 import fs from 'node:fs';
-import { settings, systemProblem, ensure, run, cached, prune } from './lib/launcher.mjs';
+import { settings, systemProblem, isHeadless, headlessTooOld, XVFB_HINT, ensure, run, cached, prune } from './lib/launcher.mjs';
 
 const OWN = new Set(['--help', '-h', '--offline', '--where', '--clean', '--quiet', '--package-version']);
 const argv = process.argv.slice(2);
@@ -28,7 +28,14 @@ Options
   --package-version  this npm package's version (not CadCraft Studio's)
   -h, --help          this help
 
-Linux on 64-bit x86 with a desktop session. Other systems: https://getcadcraft.com/download
+On a server (no display): add --headless. Studio then runs on a private virtual display (needs Xvfb) with its assistant
+server on, and prints one line of JSON on stdout when it is ready:
+
+  npx @getcadcraft/studio --headless --root ~/drawings --allow=read,edit,save,export
+  Studio's own options: --allow=read,edit,save,export  --apps=part,detail,cad,markup|all  --root=<folder> (repeat)
+                        --open=<app> (repeat)  --port=<n>  --print-token
+
+Linux on 64-bit x86 with a desktop session, or --headless with Xvfb. Other systems: https://getcadcraft.com/download
 or every app in the browser: https://getcadcraft.com/use`;
 
 async function main() {
@@ -40,9 +47,11 @@ async function main() {
   const s = settings();
   if (has('--where')) { const c = cached(s); console.log(s.cacheRoot + (c ? `\n${c.version}  ${c.path}` : '\n(empty)')); return 0; }
   if (has('--clean')) { prune(s, 0); console.log(`Removed every cached version from ${s.cacheRoot}`); return 0; }
-  const problem = systemProblem();
-  if (problem) { console.error(`cadcraft-studio: ${problem}`); return 2; }
+  const problem = systemProblem({ headless: isHeadless(pass) });
+  if (problem) { console.error(`cadcraft-studio: ${problem}`); return problem === XVFB_HINT ? 3 : 2; }   // 3 = no Xvfb, the same code Studio itself ends with
   const got = await ensure(s, { offline: has('--offline'), say });
+  const old = isHeadless(pass) ? headlessTooOld(got.version) : null;
+  if (old) { console.error(`cadcraft-studio: ${old}`); return 2; }   // FX.768: an older Studio would wait for a display that is not there
   if (!got.fresh) say(`Starting CadCraft Studio ${got.version}.`);
   return run(got.path, pass);
 }

@@ -140,6 +140,36 @@ windows, the assistants' local MCP server, carrying 0.4 per-app data.
   lists the block titles that were out, once, so the page can open them again without a click. Hand test on two monitors: below.
 - `node test/handoff.test.mjs` checks these are wired (source contracts; what a build must show is in docs/0.9-sessions/studio-fix-09.md).
 
+## Studio with no display on Linux (`--headless`)
+
+`cadcraft-studio --headless [--allow=read,edit,save,export] [--apps=part,detail,cad,markup | all] [--root=<folder>]... [--open=<app>]... [--port=<n>] [--print-token]`
+starts the real Studio on a machine with no screen and no person: for an AI agent that drives the apps through the assistant server.
+Spec: getcadcraft.com `docs/AGENTS-SPEC.md` § 9f; help topic "Run Studio on a server with no display". The words are `cadcraft-mcp`'s
+(`--root` repeatable, `--allow` default `read`, `--k=v` and `--k v`); environment twins `CADCRAFT_HEADLESS=1`, `CADCRAFT_HEADLESS_ALLOW`,
+`_APPS`, `_ROOTS` (separated by `:`), `_PORT`. A flag replaces its twin. Linux only; on Windows or macOS it says so and exits 2.
+
+- **Where it lives.** `src-tauri/src/headless.rs`: the parsing (std only, `rustc --edition 2021 --test src/headless.rs` runs its tests alone),
+  the private Xvfb and the signals. `run()` calls `headless::begin()` first, before `linux::guard()`.
+- **A private display, always** (also when a desktop session exists): `Xvfb -displayfd <fd> -screen 0 1600x1000x24 -nolisten tcp -noreset`; the
+  server picks the number (no fixed one, no lock clash), `DISPLAY` is set, `WAYLAND_DISPLAY` removed, `GDK_BACKEND=x11`. Also, where the person set
+  nothing: `WEBKIT_DISABLE_DMABUF_RENDERER=1`, `LIBGL_ALWAYS_SOFTWARE=1`, `NO_AT_BRIDGE=1` (there is no GPU or accessibility bus on that display).
+  The child ends with Studio: the kernel kills it when Studio dies for any reason (`PR_SET_PDEATHSIG`, set between fork and exec), and a clean
+  exit or a stop signal ends it first with SIGTERM. No Xvfb on PATH: the sentence says `apt install xvfb` / `dnf install xorg-x11-server-Xvfb`, exit 3.
+- **Its own data.** The headless profile is `<normal app-data folder>/headless` and is used through the portable-copy switch (`portable::init_in`):
+  web data, places, grants, update state, the start-up log (`startup.log`, and Xvfb's `xvfb.log`) all live there, so a headless run never changes
+  the same person's desktop Studio settings (assistants stay off there). `connect.json` stays at its normal path (`XDG_CONFIG_HOME/cadcraft-studio/`),
+  so `npx @getcadcraft/mcp connect` works unchanged.
+- **Left out.** No single-instance hand-over (a headless start never hands its arguments to a desktop Studio, and a server often has no session
+  bus), no update check, no carry page, no files from the command line (`--root` folders are granted for this run only, never written to `grants.json`).
+- **The pages.** `window.__ccShellFlags.headless` is `null`, or a frozen `{ allow, apps, roots, open }` (apps as slugs, roots as absolute folders).
+  The hub page (studio/hub) reads it, writes each app's Settings > Assistants rule and starts the server (`cc_control_start`).
+- **When the server is up** (`control.rs`): one line of JSON on stdout, `{"cadcraft":"studio","headless":true,"version","mcp","connect","allow","apps","roots"}`
+  (`"token"` only with `--print-token`), and plain sentences on stderr about what the assistant may touch. `--port` takes exactly that port (taken:
+  exit 4); without it the usual 47615, else the next free one. SIGTERM and SIGINT close the server, remove `connect.json` and end Xvfb.
+- **In a container.** `stores/linux/headless/` (Dockerfile and README): the release .deb, Xvfb, the libraries and fonts, Node for the bridge.
+- **The launcher.** `npx @getcadcraft/studio --headless …` passes everything through, needs no display or terminal (it checks for Xvfb first),
+  and hands SIGTERM/SIGINT on to Studio (`npm/studio`).
+
 ## Build
 
 ```

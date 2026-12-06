@@ -22,6 +22,9 @@
 //   --apk        android: the website's APK (owner, 2026-10-15: published on /download for sideloading) — a release APK with
 //                sign-in like the desktop download, signed with CC_ANDROID_KEYSTORE… (refused without it: an APK signed
 //                with another key could never be updated in place) → out/<Name>-<release>.apk
+//   --asset-pack android --release: the suite as an install-time asset pack (module gen/android/suite) instead of the base
+//                module's assets: Google Play refuses a base module over 500 MB (decimal) download (PLAY-AAB-DESIGN.md
+//                stage 2). Play installs the pack with the app; the shell reads it as before. Never for the website APK.
 //   --abi        android: the Rust targets, comma-separated (default aarch64,x86_64; --release aarch64,armv7,x86_64)
 //   --allow-gate build even when the license/secrets gate fails (spikes only; the result must never ship)
 //   --store      a store package (S.3): shell.json account:false (no sign-in until decision 11), never an update feed
@@ -104,7 +107,9 @@ const UPDATE_TEST = flag('--update-test');
 if (UPDATE_TEST && (STORE || !process.env.CC_UPDATE_PUBKEY)) { console.error('--update-test: not with --store, and with CC_UPDATE_PUBKEY (a test feed needs the key)'); process.exit(1); }
 if (!UPDATE_TEST && /^http:/.test(process.env.CC_UPDATE_ENDPOINT || '')) { console.error('CC_UPDATE_ENDPOINT is http: only an --update-test build may use one'); process.exit(1); }
 // Where the files land: out/, or out/update-test/ for a test build (Downloads::sources never looks there).
-const OUT = UPDATE_TEST ? path.join(HERE, 'out', 'update-test') : path.join(HERE, 'out');
+const ASSET_PACK = flag('--asset-pack');
+// The Play bundle goes to out/play/ (stores/play/upload.mjs looks there first), never over the release's own files in out/.
+const OUT = UPDATE_TEST ? path.join(HERE, 'out', 'update-test') : ASSET_PACK ? path.join(HERE, 'out', 'play') : path.join(HERE, 'out');
 const PORTABLE = flag('--portable');
 // NET.3 (Lucas, Discord 2026-11-12): pages may reach only the hosts in hosts.json (CSP connect-src in shell.json). Off by default: servers the
 // person types in (CivilCraft map servers) and add-ons added later from the Library are not on the list and would be refused.
@@ -131,6 +136,7 @@ const RELEASE = flag('--release');
 const SIM = flag('--sim');
 const SIM_DEVICE = opt('--sim-device', 'iPad Pro 13-inch (M4)');
 const SIDELOAD = flag('--apk');
+if (ASSET_PACK && !(TARGET === 'android' && RELEASE)) { console.error('--asset-pack: --target android --release only (asset packs exist only in a Play bundle)'); process.exit(1); }
 if (SIDELOAD && (TARGET !== 'android' || RELEASE)) { console.error('--apk: --target android, without --release (that is the store AAB)'); process.exit(1); }
 const ABI = opt('--abi', null);
 const featureArgs = NO_LIVE || ENGINE_PLAN.features.length ? ['--', ...(NO_LIVE ? ['--no-default-features'] : []), ...(ENGINE_PLAN.features.length ? ['--features', ENGINE_PLAN.features.join(',')] : [])] : [];
@@ -617,10 +623,16 @@ function buildMobile({ slug, ed, rel, name, release, version, fileVersion, stage
   const assets = path.join(gen, 'app/src/main/assets');
   fs.rmSync(path.join(assets, 'app'), { recursive: true, force: true });
   fs.mkdirSync(assets, { recursive: true });
-  fs.cpSync(ed, path.join(assets, 'app'), { recursive: true, dereference: true });
-  for (const f of ['.htaccess', 'web.config', 'INSTALL.md', 'sw.js']) fs.rmSync(path.join(assets, 'app', f), { force: true });
-  const manifests = fs.readdirSync(path.join(assets, 'app/apps')).flatMap((a) => {
-    const d = path.join(assets, 'app/apps', a, 'assets/apps', a);
+  // --asset-pack (Play): app/ goes into the :suite asset-pack module instead; settings.gradle and app/build.gradle.kts
+  // include the module only while its assets/app folder is there, so it is cleared for every other build.
+  const packSrc = path.join(gen, 'suite/src');
+  fs.rmSync(packSrc, { recursive: true, force: true });
+  const suiteDir = ASSET_PACK ? path.join(packSrc, 'main/assets/app') : path.join(assets, 'app');
+  fs.mkdirSync(path.dirname(suiteDir), { recursive: true });
+  fs.cpSync(ed, suiteDir, { recursive: true, dereference: true });
+  for (const f of ['.htaccess', 'web.config', 'INSTALL.md', 'sw.js']) fs.rmSync(path.join(suiteDir, f), { force: true });
+  const manifests = fs.readdirSync(path.join(suiteDir, 'apps')).flatMap((a) => {
+    const d = path.join(suiteDir, 'apps', a, 'assets/apps', a);
     return fs.existsSync(d) ? fs.readdirSync(d).map((v) => path.join(d, v, 'manifest.json')).filter((f) => fs.existsSync(f)) : [];
   });
   const isolate = manifests.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).isolate).find(Boolean);
@@ -886,7 +898,10 @@ for (const slug of slugs) {
       const shell = kind === 'web' ? { ...JSON.parse(fs.readFileSync(path.join(stage, 'shell.json'), 'utf8')), updates: { edition: 'msix-web', auto: process.env.CC_UPDATE_AUTO !== '0', ...(UPDATE_TEST ? { test: true } : {}) } } : null;
       const layout = msixLayout({
         out: OUT, name, version, exe: `${exe}.exe`, kind, shell,
-        exePath: path.join(base, '..', `${exe}.exe`), stage, apps: suiteApps, fileTypes, shellDir: HERE, iconFor, identity,
+        exePath: path.join(base, '..', `${exe}.exe`), stage,
+        // The Store allows 8 <Application> entries; the hub plus a tile per app is 9, so the Store package has the hub only
+        // (Studio's home screen opens every app). The website package keeps a Start tile per app.
+        apps: kind === 'store' ? [] : suiteApps, fileTypes, shellDir: HERE, iconFor, identity,
       });
       const problems = msixCheck(layout, kind);
       if (problems.length) throw new Error(`the MSIX layout is wrong:\n  - ${problems.join('\n  - ')}`);

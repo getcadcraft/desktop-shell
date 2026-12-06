@@ -16,6 +16,13 @@
 //! the person can read, for `cadcraft-mcp connect`) · POST /control (same token,
 //! optional X-CadCraft-Session) · JSON only (415), ≤ 4 MB (413), query strings 400 · anything else 404. An answer with
 //! error code -32002 (the person pressed Disconnect) ends the session.
+//!
+//! AC.24 (0.13, progress): a `tools/call` whose `params._meta.progressToken` is set, from a client whose Accept names
+//! `text/event-stream`, may get its answer as a stream. The hub passes the call's progress on (`cc_control_progress`); the
+//! first progress note turns the answer into `text/event-stream` (chunked, flushed per event: the progress notes, then the
+//! answer, then the end). A call that sends no progress before its answer is answered with plain JSON exactly as before, so
+//! clients that never ask for progress see nothing new. While progress keeps coming the wait is measured from the last note
+//! (`ANSWER_WAIT` of silence, at most `LONGEST_WAIT` in all). Cancelling stays `notifications/cancelled`, as before.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -30,6 +37,114 @@ pub const DEFAULT_PORT: u16 = 47615;
 const MAX_BODY: usize = 4 * 1024 * 1024;
 const MAX_SESSIONS: usize = 32;
 const ANSWER_WAIT: Duration = Duration::from_secs(120);
+/// AC.24: a call that keeps reporting progress may run this long in all (each note restarts the `ANSWER_WAIT` of silence).
+const LONGEST_WAIT: Duration = Duration::from_secs(30 * 60);
+/// AC.24: a progress note's message is cut to this many characters (host.js already sends at most 200).
+const PROGRESS_TEXT_MAX: usize = 500;
+
+/// AC.24: what comes back from the hub for one forwarded message: progress notes while a tool runs, then the answer (None = no answer).
+pub enum Event {
+    Progress(Value),
+    Answer(Option<Value>),
+}
+
+/// One forwarded message being waited on. Dropping it forgets the message (the hub's late answer or progress goes nowhere).
+pub struct Waiting {
+    rx: mpsc::Receiver<Event>,
+    forget: Option<Box<dyn FnOnce() + Send>>,
+}
+
+impl Waiting {
+    pub fn new(rx: mpsc::Receiver<Event>, forget: Option<Box<dyn FnOnce() + Send>>) -> Waiting {
+        Waiting { rx, forget }
+    }
+    /// An answer that is already there (tests, stand-ins).
+    pub fn ready(answer: Option<Value>) -> Waiting {
+        let (tx, rx) = mpsc::channel();
+        let _ = tx.send(Event::Answer(answer));
+        Waiting { rx, forget: None }
+    }
+}
+
+impl Drop for Waiting {
+    fn drop(&mut self) {
+        if let Some(f) = self.forget.take() {
+            f();
+        }
+    }
+}
+
+/// Wait for the answer, handing each progress note to `on_progress` on the way. Err = no answer in time (or the hub went away).
+fn wait_answer(w: &Waiting, idle: Duration, longest: Duration, on_progress: &mut dyn FnMut(Value)) -> Result<Option<Value>, ()> {
+    let start = Instant::now();
+    loop {
+        let left = longest.checked_sub(start.elapsed()).ok_or(())?;
+        match w.rx.recv_timeout(idle.min(left)) {
+            Ok(Event::Answer(a)) => return Ok(a),
+            Ok(Event::Progress(p)) => on_progress(p),
+            Err(_) => return Err(()),
+        }
+    }
+}
+
+/// AC.24: the progress token of a call that may be answered as a stream, or None: only `tools/call` with
+/// `params._meta.progressToken` (a string or an integer), from a client whose Accept names `text/event-stream`.
+fn stream_token(msg: &Value, accept: &str) -> Option<Value> {
+    if msg.get("method").and_then(|m| m.as_str()) != Some("tools/call") || msg.get("id").is_none() {
+        return None;
+    }
+    if !accept.to_ascii_lowercase().split(',').any(|a| a.trim().split(';').next().unwrap_or("").trim() == "text/event-stream") {
+        return None;
+    }
+    let tok = msg.get("params")?.get("_meta")?.get("progressToken")?;
+    (tok.is_string() || tok.is_i64() || tok.is_u64()).then(|| tok.clone())
+}
+
+/// AC.24: the progress notification the client gets, rebuilt by Studio from the hub's note: always the request's own token,
+/// `progress` a number, `total` a number when given, `message` text cut to `PROGRESS_TEXT_MAX`. None = not a usable note.
+pub fn progress_note(token: &Value, note: &Value) -> Option<Value> {
+    let p = note.get("params").unwrap_or(note);
+    let progress = p.get("progress").and_then(|v| v.as_f64()).filter(|v| v.is_finite())?;
+    let mut params = json!({ "progressToken": token, "progress": progress });
+    if let Some(t) = p.get("total").and_then(|v| v.as_f64()).filter(|v| v.is_finite()) {
+        params["total"] = json!(t);
+    }
+    if let Some(m) = p.get("message").and_then(|v| v.as_str()).filter(|m| !m.is_empty()) {
+        params["message"] = json!(m.chars().take(PROGRESS_TEXT_MAX).collect::<String>());
+    }
+    Some(json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": params }))
+}
+
+/// One server-sent event holding one JSON-RPC message (serde writes JSON on one line).
+fn sse_event(v: &Value) -> String {
+    format!("event: message\ndata: {v}\n\n")
+}
+
+/// One HTTP/1.1 chunk.
+fn chunk(data: &[u8]) -> Vec<u8> {
+    let mut out = format!("{:x}\r\n", data.len()).into_bytes();
+    out.extend_from_slice(data);
+    out.extend_from_slice(b"\r\n");
+    out
+}
+
+/// The head of a streamed answer (status 200, chunked, `text/event-stream`).
+fn stream_head(extra: &[(&str, String)]) -> String {
+    let mut h = String::from("HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\nTransfer-Encoding: chunked\r\n");
+    for (k, v) in extra {
+        if !k.contains(['\r', '\n', ':']) && !v.contains(['\r', '\n']) {
+            h.push_str(&format!("{k}: {v}\r\n"));
+        }
+    }
+    h.push_str("\r\n");
+    h
+}
+
+/// Write one streamed piece and flush it at once (a client waits for each note). Err = the client has gone.
+fn send_piece(w: &mut dyn std::io::Write, bytes: &[u8]) -> std::io::Result<()> {
+    w.write_all(bytes)?;
+    w.flush()
+}
 
 fn random_bytes<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];
@@ -224,7 +339,7 @@ pub struct Control {
     running: Mutex<Option<Arc<Running>>>,
     /// One token for the whole run: made on the first start, kept across stop/start; only newToken() changes it.
     token: Mutex<Option<String>>,
-    pending: Mutex<HashMap<u64, mpsc::Sender<Option<Value>>>>,
+    pending: Arc<Mutex<HashMap<u64, mpsc::Sender<Event>>>>,
     next: AtomicU64,
 }
 
@@ -252,28 +367,30 @@ fn header(req: &tiny_http::Request, name: &str) -> Option<String> {
     req.headers().iter().find(|h| h.field.as_str().as_str().eq_ignore_ascii_case(name)).map(|h| h.value.as_str().to_string())
 }
 
-/// The hub's answer to one message, or None (no answer: a notification, or reply(null)).
-fn forward<R: Runtime>(app: &AppHandle<R>, msg: &Value, session: &str) -> Result<Option<Value>, ()> {
+/// Hand one message to the hub. The `Waiting` gets the hub's progress notes (AC.24) and then its answer (None = no answer: a
+/// notification, or reply(null)).
+fn forward<R: Runtime>(app: &AppHandle<R>, msg: &Value, session: &str) -> Result<Waiting, ()> {
     let ctl = app.state::<Control>();
     let id = ctl.next.fetch_add(1, Ordering::Relaxed) + 1;
     let (tx, rx) = mpsc::channel();
     ctl.pending.lock().unwrap().insert(id, tx);
+    let pending = ctl.pending.clone();
+    let waiting = Waiting::new(rx, Some(Box::new(move || {
+        pending.lock().unwrap().remove(&id);
+    })));
     let hub = app.get_webview_window("main").ok_or(())?;
     let js = format!(
         "window.__ccDesktopControl?window.__ccDesktopControl({id},{msg},{{id:{}}}):window.__TAURI_INTERNALS__.invoke('cc_control_reply',{{id:{id},answer:null,missing:true}})",
         serde_json::to_string(session).unwrap()
     );
     if hub.eval(&js).is_err() {
-        ctl.pending.lock().unwrap().remove(&id);
         return Err(());
     }
-    let got = rx.recv_timeout(ANSWER_WAIT);
-    ctl.pending.lock().unwrap().remove(&id);
-    got.map_err(|_| ())
+    Ok(waiting)
 }
 
 /// One request, by the rules above. `forward` = the hub (or a stand-in in tests).
-fn handle(forward: &dyn Fn(&Value, &str) -> Result<Option<Value>, ()>, run: &Running, mut req: tiny_http::Request) {
+fn handle(forward: &dyn Fn(&Value, &str) -> Result<Waiting, ()>, run: &Running, mut req: tiny_http::Request) {
     let null = Value::Null;
     let port = run.port;
     // Read the body first (≤ 4 MB), whatever the answer: clients keep the connection open, and an unread body would be
@@ -379,14 +496,49 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Option<Value>, ()>, run: &Run
     if let Some(s) = run.sessions.lock().unwrap().get_mut(&session) {
         s.last = Instant::now();
     }
+    let hdr: Vec<(&str, String)> = if mcp && modern.is_none() { vec![("Mcp-Session-Id", session.clone())] } else { vec![] };
     // #1985: say what happened (the hub page not loaded yet, or no answer in time); the bridge tries safe messages again by itself
-    let answer = forward(&msg, &session).unwrap_or_else(|_| Some(rpc_err(&id, -32603, "Internal error: Studio's hub did not answer (it may still be starting); try again in a moment")));
+    let no_answer = || Some(rpc_err(&id, -32603, "Internal error: Studio's hub did not answer (it may still be starting); try again in a moment"));
+    let token = if mcp { stream_token(&msg, &header(&req, "Accept").unwrap_or_default()) } else { None };
+    let mut req = Some(req);
+    let mut stream: Option<Box<dyn std::io::Write + Send>> = None;
+    let mut gone = false;
+    let answer = match forward(&msg, &session) {
+        Err(()) => no_answer(),
+        Ok(w) => {
+            // AC.24: the first progress note turns the answer into a stream (head, then one event per note); without a token notes are dropped
+            let mut on_progress = |note: Value| {
+                let (Some(tok), false) = (token.as_ref(), gone) else { return };
+                let Some(n) = progress_note(tok, &note) else { return };
+                if stream.is_none() {
+                    let mut wr = req.take().expect("the request is answered once").into_writer();
+                    if send_piece(&mut wr, stream_head(&hdr).as_bytes()).is_err() {
+                        gone = true;
+                        return;
+                    }
+                    stream = Some(wr);
+                }
+                if let Some(wr) = stream.as_mut() {
+                    gone = send_piece(wr, &chunk(sse_event(&n).as_bytes())).is_err();
+                }
+            };
+            wait_answer(&w, ANSWER_WAIT, LONGEST_WAIT, &mut on_progress).unwrap_or_else(|_| no_answer())
+        }
+    };
     let is_init = msg.get("method").and_then(|m| m.as_str()) == Some("initialize");
     let err_code = answer.as_ref().and_then(|a| a.get("error")).and_then(|e| e.get("code")).and_then(|c| c.as_i64());
     if (mcp && is_init && err_code.is_some()) || err_code == Some(-32002) {
         run.sessions.lock().unwrap().remove(&session);
     }
-    let hdr: Vec<(&str, String)> = if mcp && modern.is_none() { vec![("Mcp-Session-Id", session.clone())] } else { vec![] };
+    if let Some(mut wr) = stream {
+        // the streamed answer: the last event, then the end of the chunked body
+        if !gone {
+            let out = answer.unwrap_or_else(|| rpc_err(&id, -32603, "No answer"));
+            let _ = send_piece(&mut wr, &chunk(sse_event(&out).as_bytes())).and_then(|_| send_piece(&mut wr, b"0\r\n\r\n"));
+        }
+        return;
+    }
+    let Some(req) = req else { return };
     if msg.get("id").is_none() || msg.get("method").is_none() {
         return reply(req, 202, None, &hdr);
     }
@@ -422,10 +574,25 @@ pub fn cc_control_start<R: Runtime>(
     if let Some(r) = slot.as_ref() {
         return Ok(info(r));
     }
-    // 127.0.0.1 only; the usual port, else the next free one.
-    let (server, port) = (DEFAULT_PORT..DEFAULT_PORT + 20)
-        .find_map(|p| tiny_http::Server::http(("127.0.0.1", p)).ok().map(|s| (s, p)))
-        .ok_or("no free port near 47615")?;
+    // 127.0.0.1 only; the usual port, else the next free one. A headless run with --port takes exactly that port.
+    #[cfg(target_os = "linux")]
+    let asked_port = crate::headless::config().and_then(|h| h.port);
+    #[cfg(not(target_os = "linux"))]
+    let asked_port: Option<u16> = None;
+    let ports = match asked_port {
+        Some(p) => p..p + 1,
+        None => DEFAULT_PORT..DEFAULT_PORT + 20,
+    };
+    let Some((server, port)) = ports.clone().find_map(|p| tiny_http::Server::http(("127.0.0.1", p)).ok().map(|s| (s, p))) else {
+        #[cfg(target_os = "linux")]
+        if let Some(p) = asked_port {
+            // A headless run has no use without its server: say so and end (exit 4), the same way a bad value does at the start.
+            eprintln!("cadcraft-studio: port {p} is taken, so the assistant server cannot start. Choose another with --port.");
+            crate::headless::stop_xvfb();
+            std::process::exit(4);
+        }
+        return Err("no free port near 47615".into());
+    };
     let token = ctl.token.lock().unwrap().get_or_insert_with(random_token).clone();
     let run = Arc::new(Running { port, token: Mutex::new(token), sessions: Mutex::new(HashMap::new()), server: Arc::new(server) });
     let (r2, h) = (run.clone(), app.clone());
@@ -437,6 +604,14 @@ pub fn cc_control_start<R: Runtime>(
     });
     let out = info(&run);
     write_connect(out["url"].as_str().unwrap_or_default(), out["token"].as_str().unwrap_or_default());
+    // Headless: one line of JSON on stdout (and the plain sentences on stderr) now that the server is up.
+    #[cfg(target_os = "linux")]
+    if crate::headless::config().is_some() {
+        let version = app.state::<crate::ShellConfig>().version.clone();
+        let version = if version.is_empty() { app.package_info().version.to_string() } else { version };
+        let connect = connect_file().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        crate::headless::announce(&version, out["url"].as_str().unwrap_or_default(), &connect, out["token"].as_str().unwrap_or_default());
+    }
     *slot = Some(run);
     Ok(out)
 }
@@ -450,6 +625,17 @@ pub fn cc_control_stop<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, cr
         clear_connect();
     }
     Ok(())
+}
+
+/// The end of a run (a stop signal, or Studio closing): close the server and remove `connect.json`, the same as the hub's stop does.
+pub fn stop_for_exit<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(ctl) = app.try_state::<Control>() {
+        if let Some(r) = ctl.running.lock().unwrap().take() {
+            r.server.unblock();
+            r.sessions.lock().unwrap().clear();
+        }
+    }
+    clear_connect();
 }
 
 #[tauri::command]
@@ -486,7 +672,23 @@ pub fn cc_control_reply<R: Runtime>(window: WebviewWindow<R>, ctl: State<'_, Con
     }
     let answer = if missing == Some(true) { Some(rpc_err(&Value::Null, -32603, "Studio's hub is not listening")) } else { answer };
     if let Some(tx) = ctl.pending.lock().unwrap().remove(&id) {
-        let _ = tx.send(answer);
+        let _ = tx.send(Event::Answer(answer));
+    }
+    Ok(())
+}
+
+/// AC.24: a progress note for message `id`, while the hub still works on it. Studio rebuilds the notification from it with the
+/// request's own token (`progress_note`); a note for a message nobody waits on any more is dropped.
+#[tauri::command]
+pub fn cc_control_progress<R: Runtime>(window: WebviewWindow<R>, ctl: State<'_, Control>, id: u64, note: Value) -> Result<(), String> {
+    if window.label() != "main" {
+        return Err("not_allowed: only the hub".into());
+    }
+    let mut pending = ctl.pending.lock().unwrap();
+    if let Some(tx) = pending.get(&id) {
+        if tx.send(Event::Progress(note)).is_err() {
+            pending.remove(&id);
+        }
     }
     Ok(())
 }
@@ -561,11 +763,11 @@ mod tests {
             for req in r2.server.incoming_requests() {
                 let r3 = r2.clone();
                 std::thread::spawn(move || {
-                    let hub = |m: &Value, _s: &str| -> Result<Option<Value>, ()> {
+                    let hub = |m: &Value, _s: &str| -> Result<Waiting, ()> {
                         if m.get("id").is_none() {
-                            return Ok(None);
+                            return Ok(Waiting::ready(None));
                         }
-                        Ok(Some(json!({ "jsonrpc": "2.0", "id": m["id"], "result": { "tools": [], "protocolVersion": "2025-06-18" } })))
+                        Ok(Waiting::ready(Some(json!({ "jsonrpc": "2.0", "id": m["id"], "result": { "tools": [], "protocolVersion": "2025-06-18" } }))))
                     };
                     handle(&hub, &r3, req)
                 });
@@ -576,6 +778,184 @@ mod tests {
         let text = String::from_utf8_lossy(&out.stdout);
         println!("{text}");
         assert!(out.status.success(), "{text}");
+    }
+
+    /// AC.24: which calls may be streamed, and what Studio sends for a note.
+    #[test]
+    fn progress_pieces() {
+        let call = |meta: Value| json!({ "jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": { "name": "cad_check", "arguments": {}, "_meta": meta } });
+        let both = "application/json, text/event-stream";
+        assert_eq!(stream_token(&call(json!({ "progressToken": "p1" })), both), Some(json!("p1")));
+        assert_eq!(stream_token(&call(json!({ "progressToken": 12 })), "text/event-stream;q=0.9"), Some(json!(12)));
+        assert_eq!(stream_token(&call(json!({ "progressToken": "p1" })), "application/json"), None, "a client that cannot read a stream");
+        assert_eq!(stream_token(&call(json!({ "progressToken": "p1" })), "text/event-streamx"), None);
+        assert_eq!(stream_token(&call(json!({})), both), None, "no token: plain JSON");
+        assert_eq!(stream_token(&call(json!({ "progressToken": 1.5 })), both), None);
+        assert_eq!(stream_token(&call(json!({ "progressToken": null })), both), None);
+        assert_eq!(stream_token(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": { "_meta": { "progressToken": "p" } } }), both), None);
+        assert_eq!(stream_token(&json!({ "jsonrpc": "2.0", "method": "tools/call", "params": { "_meta": { "progressToken": "p" } } }), both), None, "a notification is never streamed");
+        // the note is rebuilt: the request's token wins, odd fields go, the text is cut
+        let n = progress_note(&json!("p1"), &json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": { "progressToken": "someone-else", "progress": 3, "total": 10, "message": "Rule 3 of 10", "extra": 1 } })).unwrap();
+        assert_eq!(n, json!({ "jsonrpc": "2.0", "method": "notifications/progress", "params": { "progressToken": "p1", "progress": 3.0, "total": 10.0, "message": "Rule 3 of 10" } }));
+        assert_eq!(progress_note(&json!(4), &json!({ "progress": 0.5 })).unwrap()["params"], json!({ "progressToken": 4, "progress": 0.5 }));
+        assert!(progress_note(&json!("p"), &json!({ "progress": "3" })).is_none() && progress_note(&json!("p"), &json!({})).is_none());
+        let long = progress_note(&json!("p"), &json!({ "progress": 1, "message": "x".repeat(2000) })).unwrap();
+        assert_eq!(long["params"]["message"].as_str().unwrap().len(), PROGRESS_TEXT_MAX);
+        // framing
+        assert_eq!(sse_event(&json!({ "a": 1 })), "event: message\ndata: {\"a\":1}\n\n");
+        assert_eq!(chunk(b"hello"), b"5\r\nhello\r\n");
+        assert_eq!(chunk(&[b'x'; 26])[..4], *b"1a\r\n");
+        let head = stream_head(&[("Mcp-Session-Id", "ab12".into()), ("Bad\r\nX", "y".into())]);
+        assert!(head.starts_with("HTTP/1.1 200 OK\r\n") && head.contains("Content-Type: text/event-stream\r\n") && head.contains("Transfer-Encoding: chunked\r\n"));
+        assert!(head.contains("Mcp-Session-Id: ab12\r\n") && !head.contains("Bad") && head.ends_with("\r\n\r\n"));
+    }
+
+    /// AC.24: the wait follows the notes: each one restarts the silence; the whole wait has a ceiling.
+    #[test]
+    fn waiting_with_progress() {
+        let (tx, rx) = mpsc::channel();
+        let forgot = Arc::new(Mutex::new(false));
+        let f2 = forgot.clone();
+        let w = Waiting::new(rx, Some(Box::new(move || *f2.lock().unwrap() = true)));
+        let t = std::thread::spawn(move || {
+            for i in 0..4 {
+                std::thread::sleep(Duration::from_millis(60));
+                tx.send(Event::Progress(json!({ "progress": i }))).unwrap();
+            }
+            std::thread::sleep(Duration::from_millis(60));
+            tx.send(Event::Answer(Some(json!({ "ok": 1 })))).unwrap();
+        });
+        let mut seen = vec![];
+        // 100 ms of silence is allowed, the whole call takes 300 ms: only the notes keep it alive
+        let a = wait_answer(&w, Duration::from_millis(100), Duration::from_secs(5), &mut |n| seen.push(n["progress"].as_i64().unwrap()));
+        t.join().unwrap();
+        assert_eq!(a, Ok(Some(json!({ "ok": 1 }))));
+        assert_eq!(seen, [0, 1, 2, 3]);
+        drop(w);
+        assert!(*forgot.lock().unwrap(), "dropping the wait forgets the message");
+        // silence ends the wait; so does the ceiling, notes or not
+        let (_tx, rx) = mpsc::channel::<Event>();
+        assert!(wait_answer(&Waiting::new(rx, None), Duration::from_millis(30), Duration::from_secs(5), &mut |_| {}).is_err());
+        let (tx, rx) = mpsc::channel();
+        let chatty = std::thread::spawn(move || {
+            while tx.send(Event::Progress(json!({ "progress": 1 }))).is_ok() {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+        });
+        let w = Waiting::new(rx, None);
+        let t0 = Instant::now();
+        assert!(wait_answer(&w, Duration::from_millis(200), Duration::from_millis(150), &mut |_| {}).is_err());
+        assert!(t0.elapsed() < Duration::from_millis(1000));
+        drop(w);
+        chatty.join().unwrap();
+    }
+
+    /// AC.24 over a real socket: the stand-in hub reports progress, the client reads each note as it comes, then the answer; the
+    /// same call without a token, or without text/event-stream in Accept, gets plain JSON; a call with no progress stays JSON.
+    #[test]
+    fn a_long_call_streams_its_progress() {
+        use std::io::{BufRead, BufReader, Write};
+        use std::net::TcpStream;
+        let (server, port) = (47740..47760).find_map(|p| tiny_http::Server::http(("127.0.0.1", p)).ok().map(|s| (s, p))).unwrap();
+        let run = Arc::new(Running { port, token: Mutex::new(random_token()), sessions: Mutex::new(HashMap::new()), server: Arc::new(server) });
+        let r2 = run.clone();
+        std::thread::spawn(move || {
+            for req in r2.server.incoming_requests() {
+                let r3 = r2.clone();
+                std::thread::spawn(move || {
+                    // the stand-in hub: "slow" reports three notes 150 ms apart (with a foreign token, which Studio replaces), then answers
+                    let hub = |m: &Value, _s: &str| -> Result<Waiting, ()> {
+                        let (tx, rx) = mpsc::channel();
+                        let (id, slow) = (m["id"].clone(), m["params"]["name"] == "slow");
+                        std::thread::spawn(move || {
+                            if slow {
+                                for i in 1..=3 {
+                                    std::thread::sleep(Duration::from_millis(150));
+                                    let _ = tx.send(Event::Progress(json!({ "params": { "progressToken": "not-yours", "progress": i, "total": 3, "message": format!("step {i}") } })));
+                                }
+                            }
+                            let _ = tx.send(Event::Answer(Some(json!({ "jsonrpc": "2.0", "id": id, "result": { "content": [{ "type": "text", "text": "done" }] } }))));
+                        });
+                        Ok(Waiting::new(rx, None))
+                    };
+                    handle(&hub, &r3, req)
+                });
+            }
+        });
+        let token = run.token.lock().unwrap().clone();
+        let modern = |name: &str, meta: Value| {
+            let body = json!({ "jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": { "name": name, "arguments": {}, "_meta": meta } }).to_string();
+            (body, name.to_string())
+        };
+        let send = |body: &str, name: &str, accept: &str| -> (String, BufReader<TcpStream>) {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            write!(s, "POST /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nAccept: {accept}\r\nMCP-Protocol-Version: 2026-07-28\r\nMcp-Method: tools/call\r\nMcp-Name: {name}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            let mut r = BufReader::new(s);
+            let mut head = String::new();
+            loop {
+                let mut l = String::new();
+                r.read_line(&mut l).unwrap();
+                if l == "\r\n" || l.is_empty() {
+                    break;
+                }
+                head.push_str(&l);
+            }
+            (head, r)
+        };
+        let meta = |tok: Option<&str>| {
+            let mut m = json!({ META_V: "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, META_I: { "name": "streamtest", "version": "1" } });
+            if let Some(t) = tok {
+                m["progressToken"] = json!(t);
+            }
+            m
+        };
+        // streamed: three notes, each read as it arrives (one chunk per event), then the answer, then the end
+        let (body, name) = modern("slow", meta(Some("tok-1")));
+        let t0 = Instant::now();
+        let (head, mut r) = send(&body, &name, "application/json, text/event-stream");
+        assert!(head.starts_with("HTTP/1.1 200") && head.to_ascii_lowercase().contains("content-type: text/event-stream") && head.to_ascii_lowercase().contains("transfer-encoding: chunked"), "{head}");
+        let mut events = vec![];
+        let mut at = vec![];
+        loop {
+            let mut size = String::new();
+            r.read_line(&mut size).unwrap();
+            let n = usize::from_str_radix(size.trim(), 16).unwrap();
+            let mut data = vec![0u8; n + 2];
+            std::io::Read::read_exact(&mut r, &mut data).unwrap();
+            if n == 0 {
+                break;
+            }
+            let text = String::from_utf8(data[..n].to_vec()).unwrap();
+            let line = text.lines().find(|l| l.starts_with("data: ")).unwrap();
+            events.push(serde_json::from_str::<Value>(&line[6..]).unwrap());
+            at.push(t0.elapsed());
+        }
+        assert_eq!(events.len(), 4, "{events:?}");
+        for (i, e) in events[..3].iter().enumerate() {
+            assert_eq!(e["method"], "notifications/progress");
+            assert_eq!(e["params"]["progressToken"], "tok-1", "Studio puts the request's own token");
+            assert_eq!(e["params"]["progress"], json!((i + 1) as f64));
+            assert_eq!(e["params"]["message"], format!("step {}", i + 1));
+        }
+        assert_eq!(events[3]["id"], 5);
+        assert_eq!(events[3]["result"]["content"][0]["text"], "done");
+        assert!(at[1] - at[0] >= Duration::from_millis(100), "each note is sent when it happens, not at the end: {at:?}");
+        // the same call, no token / no event-stream in Accept: plain JSON with the answer only
+        for (tok, accept) in [(None, "application/json, text/event-stream"), (Some("tok-2"), "application/json")] {
+            let (body, name) = modern("slow", meta(tok));
+            let (head, mut r) = send(&body, &name, accept);
+            assert!(head.starts_with("HTTP/1.1 200") && head.to_ascii_lowercase().contains("content-type: application/json"), "{head}");
+            let mut rest = String::new();
+            std::io::Read::read_to_string(&mut r, &mut rest).unwrap();
+            let v: Value = serde_json::from_str(rest.trim()).unwrap();
+            assert_eq!(v["result"]["content"][0]["text"], "done");
+        }
+        // a quick call with a token sends no progress: plain JSON, as before AC.24
+        let (body, name) = modern("quick", meta(Some("tok-3")));
+        let (head, _) = send(&body, &name, "application/json, text/event-stream");
+        assert!(head.to_ascii_lowercase().contains("content-type: application/json"), "{head}");
+        run.server.unblock();
     }
 
     #[test]

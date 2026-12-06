@@ -55,6 +55,8 @@ const invoke = async (cmd, args, opts) => {
     case 'cc_plc_exchange': return [args.bytes[0], args.bytes[1], 0, 0, 0, 4, 1, 1, 1, 0];
     case 'cc_engine_list': return [{ id: 'unreal', name: 'Unreal Engine', kind: 'link', found: false }];
     case 'cc_engine_open_list': return [{ id: 'usdview', found: false }, { id: 'system', found: true }];
+    case 'cc_engine_addon_find': return { found: true, program: 'node', allowed: true, fetchAllowed: false };
+    case 'cc_engine_addon_start': return 7;
     case 'cc_engine_open': return '/home/me/Documents/CadCraft hand-off/scene';
     case 'cc_ask_key_has': return args.name === 'anthropic-main';
     case 'cc_ask_key_set': case 'cc_ask_key_delete': return null;
@@ -196,6 +198,16 @@ ok(cr.status === 200 && cr.headers['content-type'] === 'application/json' && cr.
   const folder = await d.engines.open('system', new Uint8Array([1, 2]), { kind: 'glb', name: 'house' });
   const c = calls.filter((x) => x.cmd === 'cc_engine_open').pop();
   ok(/hand-off/.test(folder) && JSON.parse(decodeURIComponent(c.opts.headers['x-cc-open'])).program === 'system' && JSON.parse(decodeURIComponent(c.opts.headers['x-cc-open'])).kind === 'glb', 'Open in… sends the program id and kind in a header, the package as the body');
+}
+// FX.771: an add-on's declaration (hosts it downloads from, the {data} folder) reaches Rust unchanged; Rust (engines.rs validate_addon_run) is the authority, the bridge only carries it
+{
+  const decl = { addon: 'modelicalink', name: 'OpenModelica link', programs: ['node'], script: 'engine/cc-openmodelica-get.mjs', args: ['{script}', '{job}', '{data}'], fetch: ['build.openmodelica.org', 'archive.ubuntu.com'] };
+  const f = await d.engines.addonFind(decl);
+  const hf = JSON.parse(decodeURIComponent(calls.filter((x) => x.cmd === 'cc_engine_addon_find').pop().opts.headers['x-cc-engine']));
+  ok(f.found === true && f.fetchAllowed === false && hf.fetch.join() === 'build.openmodelica.org,archive.ubuntu.com' && hf.args[2] === '{data}', 'addonFind carries the declared hosts and {data}, and hands back fetchAllowed');
+  const id = await d.engines.addonStart(decl, new Uint8Array([1, 2, 3]), {});
+  const hs = JSON.parse(decodeURIComponent(calls.filter((x) => x.cmd === 'cc_engine_addon_start').pop().opts.headers['x-cc-engine']));
+  ok(id === 7 && hs.fetch.length === 2 && hs.script === 'engine/cc-openmodelica-get.mjs' && typeof hs.settings === 'object', 'addonStart carries the same declaration (the package is the body, never the hosts)');
 }
 // 0.8 SU.858 step 5: the PLC socket (plc.rs) — start / poll / respond / stop, frames as byte lists
 {
@@ -575,6 +587,32 @@ ok(calls.some((c) => c.cmd === 'cc_set_fullscreen' && c.args.on === true), 'full
   ok(/if \(mobile\) delete bridge\.popups/.test(src), 'no pop-up list on tablets (the tablet bridge has one web view)');
   const lib = fs.readFileSync(path.join(HERE, '../src-tauri/src/lib.rs'), 'utf8');
   ok(['windows::cc_popup_restore,', 'windows::cc_startlog_mark,', 'windows::cc_startlog_summary,', 'windows::cc_startlog_text,'].every((c) => lib.includes(c)), 'the four commands are registered in lib.rs');
+}
+
+// 0.13 AC.24: the hub's request listener gets a fourth argument, progress(note), which reaches cc_control_progress with the message's id
+// until the answer is sent; after the answer it sends nothing more.
+{
+  console.log('control.onRequest progress (AC.24)');
+  const src = fs.readFileSync(path.join(HERE, '../bridge/bridge.js'), 'utf8');
+  const calls = [];
+  const w = { __TAURI_INTERNALS__: { invoke: async (cmd, args) => { calls.push([cmd, args]); return null; } }, __ccShellFlags: { suite: true } };
+  w.top = w;
+  vm.runInContext(src, vm.createContext({ window: w, document: { addEventListener() {} }, Uint8Array, ArrayBuffer, DataView, Error, TypeError, Object, Array, String, JSON, encodeURIComponent, TextEncoder, TextDecoder, Math, Number, setTimeout, setInterval, clearInterval, Promise }));
+  let got = null;
+  w.cadcraftDesktop.control.onRequest((msg, session, reply, progress) => { got = { msg, session, reply, progress }; });
+  w.__ccDesktopControl(41, { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'cad_check', _meta: { progressToken: 'p' } } }, { id: 's1' });
+  ok(got && typeof got.progress === 'function', 'the listener gets progress() as its fourth argument');
+  got.progress({ jsonrpc: '2.0', method: 'notifications/progress', params: { progressToken: 'p', progress: 1, total: 4 } });
+  got.progress('not a note');
+  await new Promise((r) => setTimeout(r, 0));
+  const pc = calls.filter((c) => c[0] === 'cc_control_progress');
+  ok(pc.length === 1 && pc[0][1].id === 41 && pc[0][1].note.params.progress === 1, 'a note reaches cc_control_progress with the message id; a non-object is dropped');
+  got.reply({ jsonrpc: '2.0', id: 3, result: {} });
+  got.progress({ params: { progress: 2 } });
+  await new Promise((r) => setTimeout(r, 0));
+  ok(calls.filter((c) => c[0] === 'cc_control_progress').length === 1 && calls.some((c) => c[0] === 'cc_control_reply' && c[1].id === 41), 'after the answer no more progress is sent');
+  const lib = fs.readFileSync(path.join(HERE, '../src-tauri/src/lib.rs'), 'utf8');
+  ok(/control::cc_control_progress,/.test(lib), 'cc_control_progress is registered in lib.rs');
 }
 
 // 0.11 ORS.27: the drawing lock's two shell needs — the computer's name, and the lock file beside an opened drawing.

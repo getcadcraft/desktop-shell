@@ -1172,9 +1172,13 @@ pub struct AddonRun {
     pub script: String,
     /// Argument templates: a placeholder from `ADDON_PLACEHOLDERS`, or a plain literal (`--quiet`, `4`).
     pub args: Vec<String>,
+    /// Internet host names the script says it will download from (FX.771; `engine.fetch`). Empty = the script declares no download.
+    /// Declared hosts are shown in a second consent; naming other hosts asks again. Not a sandbox: see `net_consent_text`.
+    pub fetch: Vec<String>,
 }
 
-pub const ADDON_PLACEHOLDERS: &[&str] = &["{script}", "{job}", "{manifest}", "{out}", "{width}", "{height}", "{samples}"];
+/// `{data}` (FX.771) = the add-on's own folder that stays between runs (`addon_data_path`); the other placeholders live in the temporary job folder.
+pub const ADDON_PLACEHOLDERS: &[&str] = &["{script}", "{job}", "{manifest}", "{out}", "{width}", "{height}", "{samples}", "{data}"];
 
 /// Programs an add-on can never name: shells and script hosts (an add-on that needs Python or Node says so; it does not get a shell).
 pub const DENIED_PROGRAMS: &[&str] = &["blender", "sh", "bash", "zsh", "fish", "dash", "csh", "tcsh", "ksh", "cmd", "powershell", "pwsh", "wscript", "cscript", "mshta", "rundll32", "regsvr32", "msiexec", "bitsadmin", "certutil", "curl", "wget", "ssh", "scp", "nc", "ncat", "sudo", "su", "doas", "env", "xargs", "osascript", "open", "explorer", "start"];
@@ -1231,12 +1235,60 @@ pub fn validate_addon_run(r: &AddonRun) -> Result<(), String> {
     if !r.args.iter().any(|a| a == "{script}") {
         return Err(bad("invalid", "the arguments must pass {script}"));
     }
+    if r.fetch.len() > MAX_FETCH_HOSTS || !r.fetch.iter().all(|h| fetch_host_ok(h)) {
+        return Err(bad("invalid", "the download hosts must be at most 6 plain host names such as downloads.example.org"));
+    }
     Ok(())
+}
+
+pub const MAX_FETCH_HOSTS: usize = 6;
+
+/// A host name an add-on may declare for downloads: letters, digits, hyphens and dots, at least two labels, no address, no port, no wildcard.
+pub fn fetch_host_ok(h: &str) -> bool {
+    if h.is_empty() || h.len() > 100 || h != h.to_lowercase() {
+        return false;
+    }
+    let labels: Vec<&str> = h.split('.').collect();
+    labels.len() >= 2
+        && labels.iter().all(|l| !l.is_empty() && l.len() <= 63 && !l.starts_with('-') && !l.ends_with('-') && l.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'))
+        && labels.last().map(|l| l.chars().any(|c| c.is_ascii_lowercase())).unwrap_or(false)
+}
+
+/// The sorted, de-duplicated host list the consent is about (so the order the add-on lists them in does not matter).
+pub fn fetch_hosts_sorted(hosts: &[String]) -> Vec<String> {
+    let mut v: Vec<String> = hosts.to_vec();
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// FNV-1a over the sorted hosts: only a short name for the remembered consent, not a secret.
+fn hosts_tag(hosts: &[String]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for b in fetch_hosts_sorted(hosts).join("\n").bytes() {
+        h ^= b as u64;
+        h = h.wrapping_mul(0x100000001b3);
+    }
+    format!("{h:016x}")
+}
+
+/// The folder an add-on keeps between runs: `<base>/addon-data/<addon id>` (the base is Studio's data folder, `data/` beside a portable copy).
+pub fn addon_data_path(base: &Path, addon: &str) -> Result<PathBuf, String> {
+    if !addon_id_ok(addon) {
+        return Err(bad("invalid", "the add-on's id is not an id"));
+    }
+    Ok(base.join("addon-data").join(addon))
+}
+
+/// What the second dialog says when an add-on declares downloads. It is Studio's own text, built here from the declaration, never from words the page sends.
+pub fn net_consent_text(addon_name: &str, hosts: &[String]) -> String {
+    let list: Vec<String> = fetch_hosts_sorted(hosts).iter().map(|h| format!("    {h}")).collect();
+    format!("The add-on \"{addon_name}\" wants to download files from these internet addresses and keep them in a folder that belongs to the add-on:\n\n{}\n\nIt checks every file against a fingerprint that comes with the add-on before it uses it. Studio cannot stop the add-on's script from using other addresses, so only allow this for an add-on you trust. You can remove what it keeps from the add-on.", list.join("\n"))
 }
 
 /// The command line: placeholders filled from values Rust made (paths inside the job folder, numbers), literals as they are. The first
 /// value is the program, not an argument.
-pub fn addon_args(r: &AddonRun, dir: &Path, manifest: &str, s: &BlenderSettings) -> Vec<String> {
+pub fn addon_args(r: &AddonRun, dir: &Path, manifest: &str, s: &BlenderSettings, data: &Path) -> Vec<String> {
     r.args
         .iter()
         .map(|a| match a.as_str() {
@@ -1247,6 +1299,7 @@ pub fn addon_args(r: &AddonRun, dir: &Path, manifest: &str, s: &BlenderSettings)
             "{width}" => s.width.to_string(),
             "{height}" => s.height.to_string(),
             "{samples}" => s.samples.to_string(),
+            "{data}" => data.to_string_lossy().into_owned(),
             lit => lit.to_string(),
         })
         .collect()
@@ -1258,11 +1311,17 @@ pub fn consent_key(addon: &str, program: &str) -> String {
     format!("allow:{addon}:{program}")
 }
 
+/// The consent for an add-on's declared downloads, remembered as `net:<addon>:<tag of the hosts>`. A changed host list asks again.
+pub fn net_consent_key(addon: &str, hosts: &[String]) -> String {
+    format!("net:{addon}:{}", hosts_tag(hosts))
+}
+
 /// engines.conf keys beyond the engines' own: the Unreal project, a program picked for an add-on, consents.
 pub fn conf_key_ok(k: &str) -> bool {
     engine(k).is_some()
         || k == UNREAL_PROJECT_KEY
         || k.strip_prefix("allow:").or_else(|| k.strip_prefix("program:")).and_then(|r| r.split_once(':')).map(|(a, p)| addon_id_ok(a) && plain_program(p)).unwrap_or(false)
+        || k.strip_prefix("net:").and_then(|r| r.split_once(':')).map(|(a, t)| addon_id_ok(a) && t.len() == 16 && t.chars().all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase())).unwrap_or(false)
 }
 
 // ------------------------------------------------------------------------------------------------ Tauri commands
@@ -1739,7 +1798,7 @@ mod commands {
 
     fn addon_run_from(head: &serde_json::Value) -> Result<AddonRun, String> {
         let strs = |k: &str| -> Vec<String> { head.get(k).and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default() };
-        let r = AddonRun { addon: head.get("addon").and_then(|v| v.as_str()).unwrap_or("").to_string(), programs: strs("programs"), script: head.get("script").and_then(|v| v.as_str()).unwrap_or("").to_string(), args: strs("args") };
+        let r = AddonRun { addon: head.get("addon").and_then(|v| v.as_str()).unwrap_or("").to_string(), programs: strs("programs"), script: head.get("script").and_then(|v| v.as_str()).unwrap_or("").to_string(), args: strs("args"), fetch: strs("fetch") };
         validate_addon_run(&r)?;
         Ok(r)
     }
@@ -1769,7 +1828,9 @@ mod commands {
         tauri::async_runtime::spawn_blocking(move || {
             let hit = addon_program(&app, &r);
             let allowed = hit.as_ref().map(|(_, n)| read_conf(&app).contains_key(&consent_key(&r.addon, n))).unwrap_or(false);
-            Ok(serde_json::json!({ "found": hit.is_some(), "program": hit.map(|(_, n)| n), "allowed": allowed }))
+            // FX.771: `fetchAllowed` = the downloads this declaration names were allowed before (true when it names none)
+            let fetch_allowed = r.fetch.is_empty() || read_conf(&app).contains_key(&net_consent_key(&r.addon, &r.fetch));
+            Ok(serde_json::json!({ "found": hit.is_some(), "program": hit.map(|(_, n)| n), "allowed": allowed, "fetchAllowed": fetch_allowed }))
         })
         .await
         .map_err(|e| e.to_string())?
@@ -1836,9 +1897,36 @@ mod commands {
             }
             std::fs::write(&cp, write_conf(&conf)?).map_err(|e| e.to_string())?;
         }
+        // FX.771: an add-on that declares downloads gets a second, separate question naming the hosts (remembered per host list)
+        if !r.fetch.is_empty() {
+            let nkey = net_consent_key(&r.addon, &r.fetch);
+            if !read_conf(&app).contains_key(&nkey) {
+                let text = net_consent_text(&addon_name, &r.fetch);
+                let yes = match crate::files::test_answer() {
+                    Some(a) => a.is_some(),
+                    None => { let w = win.clone(); tauri::async_runtime::spawn_blocking(move || w.dialog().message(text).title("Download files for an add-on?").buttons(MessageDialogButtons::OkCancelCustom("Allow".into(), "Don't allow".into())).blocking_show()).await.map_err(|e| e.to_string())? }
+                };
+                if !yes {
+                    return Err(bad("not_allowed", "you did not allow this add-on to download files"));
+                }
+                let mut conf = read_conf(&app);
+                conf.insert(nkey, PathBuf::from("allowed"));
+                let cp = conf_path(&app)?;
+                if let Some(d) = cp.parent() {
+                    std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+                }
+                std::fs::write(&cp, write_conf(&conf)?).map_err(|e| e.to_string())?;
+            }
+        }
         let files = unzip_stored(&bytes)?;
         if !files.iter().any(|(n, _)| *n == r.script) {
             return Err(bad("no_script", "the package does not hold the add-on's script"));
+        }
+        // FX.771: the add-on's own folder, made when a script asks for `{data}`; it stays when the job folder is removed
+        let data = conf_path(&app).ok().and_then(|p| p.parent().map(|d| d.to_path_buf())).ok_or_else(|| bad("job_failed", "no folder for the add-on's data"))?;
+        let data = addon_data_path(&data, &r.addon)?;
+        if r.args.iter().any(|a| a == "{data}") {
+            std::fs::create_dir_all(&data).map_err(|e| bad("job_failed", &e.to_string()))?;
         }
         let dir = job_dir(0)?;
         let prep = write_package(&dir, &files).and_then(|_| std::fs::write(dir.join("cc-engine-job.json"), settings.job_json("cadcraft-render.json", "out")).map_err(|e| bad("job_failed", &e.to_string())));
@@ -1846,7 +1934,7 @@ mod commands {
             let _ = std::fs::remove_dir_all(&dir);
             return Err(e);
         }
-        let args = addon_args(&r, &dir, "cadcraft-render.json", &settings);
+        let args = addon_args(&r, &dir, "cadcraft-render.json", &settings, &data);
         let (id, job) = jobs.add(dir);
         std::thread::spawn(move || drive(&program, &args, &job, MAX_JOB_SECONDS));
         Ok(id)
@@ -2255,7 +2343,7 @@ mod tests {
 
     #[test]
     fn an_addons_run_is_declared_once_and_checked() {
-        let ok = AddonRun { addon: "render-mitsuba".into(), programs: vec!["python".into(), "python3".into()], script: "engine/cc_mitsuba_render.py".into(), args: vec!["{script}".into(), "{job}".into(), "--quiet".into()] };
+        let ok = AddonRun { addon: "render-mitsuba".into(), programs: vec!["python".into(), "python3".into()], script: "engine/cc_mitsuba_render.py".into(), args: vec!["{script}".into(), "{job}".into(), "--quiet".into()], fetch: vec![] };
         assert!(validate_addon_run(&ok).is_ok());
         let with = |f: &dyn Fn(&mut AddonRun)| { let mut r = ok.clone(); f(&mut r); validate_addon_run(&r).unwrap_err() };
         for id in ["", "A", "a", "a..b", "a--b", "a.", "-a", "1a", "a b", "a/b"] {
@@ -2282,13 +2370,49 @@ mod tests {
         assert!(validate_addon_run(&many).is_ok());
     }
 
+    /// FX.771: an add-on may declare the hosts it downloads from and use its own folder that stays between runs.
+    #[test]
+    fn an_addons_downloads_and_own_folder_are_declared_and_asked_about() {
+        let ok = AddonRun { addon: "modelicalink".into(), programs: vec!["node".into()], script: "engine/cc-openmodelica-get.mjs".into(), args: vec!["{script}".into(), "{job}".into(), "{data}".into()], fetch: vec!["build.openmodelica.org".into(), "archive.ubuntu.com".into()] };
+        assert!(validate_addon_run(&ok).is_ok());
+        let with = |f: &dyn Fn(&mut AddonRun)| { let mut r = ok.clone(); f(&mut r); validate_addon_run(&r).unwrap_err() };
+        for h in ["", "localhost", "Example.org", "a b.org", "x.org/path", "x.org:8080", "*.example.org", "-a.org", "a-.org", "a..org", "10.0.0.1", "[::1]", "https://x.org", "x.org\n", &format!("{}.org", "a".repeat(64))] {
+            assert!(with(&|r| r.fetch = vec![h.to_string()]).starts_with("invalid:"), "{h:?}");
+        }
+        assert!(with(&|r| r.fetch = (0..7).map(|i| format!("h{i}.example.org")).collect()).starts_with("invalid:"), "at most six hosts");
+        assert!(fetch_host_ok("build.openmodelica.org") && fetch_host_ok("xn--bcher-kva.example") && fetch_host_ok("a-b.c-d.example.co.uk"));
+        // {data} is a placeholder, the folder is <data folder>/addon-data/<id>
+        let s = BlenderSettings::parse(&[]).unwrap();
+        assert_eq!(addon_args(&ok, Path::new("/tmp/j"), "m.json", &s, Path::new("/d/addon-data/modelicalink")), ["/tmp/j/engine/cc-openmodelica-get.mjs", "/tmp/j/cc-engine-job.json", "/d/addon-data/modelicalink"]);
+        assert_eq!(addon_data_path(Path::new("/d"), "modelicalink").unwrap(), Path::new("/d/addon-data/modelicalink"));
+        assert!(addon_data_path(Path::new("/d"), "../x").is_err() && addon_data_path(Path::new("/d"), "a/b").is_err() && addon_data_path(Path::new("/d"), "").is_err());
+        // the consent is remembered per add-on and per host LIST (order does not matter, a different list asks again)
+        let a = net_consent_key("modelicalink", &["build.openmodelica.org".into(), "archive.ubuntu.com".into()]);
+        let b = net_consent_key("modelicalink", &["archive.ubuntu.com".into(), "build.openmodelica.org".into(), "archive.ubuntu.com".into()]);
+        let c = net_consent_key("modelicalink", &["build.openmodelica.org".into()]);
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+        assert_ne!(a, net_consent_key("other-addon", &["build.openmodelica.org".into(), "archive.ubuntu.com".into()]));
+        assert!(a.starts_with("net:modelicalink:") && a.len() == "net:modelicalink:".len() + 16);
+        assert!(conf_key_ok(&a) && conf_key_ok(&c));
+        for k in ["net:modelicalink", "net:modelicalink:short", "net:Bad Id:0123456789abcdef", "net:a1:0123456789ABCDEF", "net:a1:0123456789abcdeg", "net:a1:0123456789abcdef0"] {
+            assert!(!conf_key_ok(k), "{k}");
+        }
+        let mut m = HashMap::new();
+        m.insert(a.clone(), PathBuf::from("allowed"));
+        assert_eq!(parse_conf(&write_conf(&m).unwrap()), m, "the download consent is remembered like the program consent");
+        // Studio's own words name every host and the honest limit; the page cannot change them
+        let t = net_consent_text("OpenModelica link", &["build.openmodelica.org".into(), "archive.ubuntu.com".into()]);
+        assert!(t.contains("\"OpenModelica link\"") && t.contains("    archive.ubuntu.com\n    build.openmodelica.org") && t.contains("fingerprint") && t.contains("cannot stop the add-on's script from using other addresses"));
+    }
+
     #[cfg(feature = "blender")]
     #[test]
     fn placeholders_become_paths_in_the_job_folder_and_numbers() {
-        let r = AddonRun { addon: "x1".into(), programs: vec!["python".into()], script: "engine/run.py".into(), args: vec!["{script}".into(), "--quiet".into(), "{manifest}".into(), "{out}".into(), "{width}".into(), "{height}".into(), "{samples}".into(), "{job}".into()] };
+        let r = AddonRun { addon: "x1".into(), programs: vec!["python".into()], script: "engine/run.py".into(), args: vec!["{script}".into(), "--quiet".into(), "{manifest}".into(), "{out}".into(), "{width}".into(), "{height}".into(), "{samples}".into(), "{job}".into(), "{data}".into()], fetch: vec![] };
         let s = BlenderSettings::parse(&[("width", "320"), ("height", "200"), ("samples", "12")]).unwrap();
-        let a = addon_args(&r, Path::new("/tmp/j"), "cadcraft-render.json", &s);
-        assert_eq!(a, ["/tmp/j/engine/run.py", "--quiet", "/tmp/j/cadcraft-render.json", "/tmp/j/out", "320", "200", "12", "/tmp/j/cc-engine-job.json"]);
+        let a = addon_args(&r, Path::new("/tmp/j"), "cadcraft-render.json", &s, Path::new("/d/addon-data/x1"));
+        assert_eq!(a, ["/tmp/j/engine/run.py", "--quiet", "/tmp/j/cadcraft-render.json", "/tmp/j/out", "320", "200", "12", "/tmp/j/cc-engine-job.json", "/d/addon-data/x1"]);
         assert_eq!(consent_key("render-mitsuba", "python"), "allow:render-mitsuba:python");
         for (k, v) in [("allow:render-mitsuba:python", true), ("program:render-mitsuba:python3", true), ("allow:Bad Id:python", false), ("allow:a1:py/thon", false), ("allow:a1", false), ("evil", false), ("blender", true), ("unreal-project", true)] {
             assert_eq!(conf_key_ok(k), v, "{k}");

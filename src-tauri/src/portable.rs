@@ -41,9 +41,16 @@ pub const APPIMAGE_DATA: &str = "cadcraft-data";
 
 /// Called first thing in `run()`.
 pub fn init() {
+    init_in(None)
+}
+
+/// Same, with a data folder chosen by the caller: a headless run (headless.rs) keeps everything in its own `headless` profile
+/// folder by being "portable" there, so it never changes the desktop Studio's settings.
+pub fn init_in(forced: Option<PathBuf>) {
     let found = std::env::current_exe().ok().and_then(|e| e.parent().and_then(detect_in));
     #[cfg(target_os = "linux")]
     let found = found.or_else(|| std::env::var_os("APPIMAGE").and_then(|a| detect_appimage(Path::new(&a))));
+    let found = forced.or(found);
     if let Some(d) = &found {
         let _ = std::fs::create_dir_all(d);
     }

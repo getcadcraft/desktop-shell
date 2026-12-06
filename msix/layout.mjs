@@ -64,7 +64,7 @@ canvas.save(dst)
     if (r.status !== 0) throw new Error(`tile ${file}: ${(r.stderr || '').trim().split('\n').pop()}`);
   }
   const xml = manifest({
-    ...identity, version, displayName: name, exe, apps, fileTypes,
+    ...identity, version, displayName: name, exe, apps, fileTypes, store: kind !== 'web',
     description: 'All eight CadCraft apps in one install.',
   });
   fs.writeFileSync(path.join(dir, 'AppxManifest.xml'), xml);

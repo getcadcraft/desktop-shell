@@ -35,9 +35,10 @@
     <string>UIInterfaceOrientationLandscapeLeft</string>
     <string>UIInterfaceOrientationLandscapeRight</string>
   </array>
-  <!-- Export compliance (owner 2026-11-01): Studio Live carries its own end-to-end encryption (SPAKE2, HKDF, ChaCha20-Poly1305: standard algorithms),
-       so the app does NOT claim to use only Apple's encryption. When Apple issues an ITSEncryptionExportComplianceCode for it, add it here. -->
+  <!-- Export compliance (owner 2026-12-04, option A): false, matching what App Store Connect recorded for 0.8.0. With true and no
+       ITSEncryptionExportComplianceCode, Apple refused the 0.12.1 upload (409 Invalid Export Compliance Code). Studio Live's own
+       end-to-end encryption (SPAKE2, HKDF, ChaCha20-Poly1305) is still in the app: revisit with counsel if that answer changes. -->
   <key>ITSAppUsesNonExemptEncryption</key>
-  <true/>
+  <false/>
 </dict>
 </plist>

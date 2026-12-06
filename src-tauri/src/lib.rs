@@ -17,6 +17,9 @@ mod carry;
 mod connect;
 #[cfg(desktop)]
 mod control;
+// Studio with no display on a Linux machine (0.13): `cadcraft-studio --headless`, a private Xvfb, its own data folder, the assistant server on from the start (headless.rs).
+#[cfg(desktop)]
+mod headless;
 // Bring your own key (0.8 AC.11) and "Send to a machine" (0.8 EG.40): the web view can set/ask/forget a key, never read it back.
 #[cfg(desktop)]
 mod ask_keys;
@@ -283,36 +286,60 @@ fn download_keep<R: Runtime>(webview: Webview<R>, from: std::path::PathBuf) {
     }
 }
 
+/// A second start (double-click on a file, or a ccstudio:// link while Studio runs) is handed to the running copy and exits.
+#[cfg(desktop)]
+fn single_instance_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    tauri_plugin_single_instance::init(|app, argv, cwd| {
+        // On macOS the plugin makes a second start connect to this copy's socket and exit at once, whether or not this copy ever got a window
+        // up (a first start that hangs makes every later double-click do nothing): the log says whether a main window exists.
+        startlog::mark(&format!("a second start was handed to this running copy; main window present: {}", app.get_webview_window("main").is_some()));
+        // A second start (double-click on a file, or a ccstudio:// link while Studio runs): hand them to this window.
+        let args: Vec<String> = argv.into_iter().skip(1).collect();
+        hand_over(app, args, std::path::Path::new(&cwd));
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     startlog::mark("run: begin");
     startlog::install_panic_hook();
-    // Portable copy (0.7 D7.53): found before anything reads or writes a data folder.
+    // `--headless` (or CADCRAFT_HEADLESS=1): a private virtual display, then the headless profile as the data folder (below). A bad
+    // value or no Xvfb ends the start here with one plain sentence (exit 2 or 3); everything else about a normal start is unchanged.
+    #[cfg(desktop)]
+    let headless_run = headless::begin();
+    #[cfg(desktop)]
+    let headless_profile = headless_run.map(|h| h.profile.clone());
+    // Portable copy (0.7 D7.53): found before anything reads or writes a data folder. A headless run is "portable" in its own profile folder.
+    #[cfg(desktop)]
+    portable::init_in(headless_profile);
+    #[cfg(not(desktop))]
     portable::init();
     startlog::mark(if portable::is_portable() { "portable copy found" } else { "installed copy (no portable data folder)" });
     // Linux (0.7 D7.57): before WebKitGTK starts, so a driver it can't draw with gives a window, not a black one.
     #[cfg(target_os = "linux")]
     linux::guard();
+    #[cfg(desktop)]
+    if headless_run.is_some() {
+        startlog::mark("headless start: private display, headless data folder, no single-instance hand-over, no update check");
+    }
     startlog::mark("builder: plugins next (single-instance first on desktop: a second start hands over and exits)");
     let builder = tauri::Builder::default();
     #[cfg(desktop)]
-    let builder = builder
-        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
-            // On macOS the plugin makes a second start connect to this copy's socket and exit at once, whether or not this copy ever got a window
-            // up (a first start that hangs makes every later double-click do nothing): the log says whether a main window exists.
-            startlog::mark(&format!("a second start was handed to this running copy; main window present: {}", app.get_webview_window("main").is_some()));
-            // A second start (double-click on a file, or a ccstudio:// link while Studio runs): hand them to this window.
-            let args: Vec<String> = argv.into_iter().skip(1).collect();
-            hand_over(app, args, std::path::Path::new(&cwd));
-            if let Some(w) = app.get_webview_window("main") {
-                let _ = w.unminimize();
-                let _ = w.set_focus();
-            }
-        }))
-        // W.4b: the main window's size, position, screen and maximized state come back on the next start; a saved place
-        // on a screen that is no longer connected is dropped (the plugin checks the monitors). Pop-ups are placed by the
-        // app itself (app-panels.js remembers the panels window), so only "main" is kept here.
-        .plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = if headless_run.is_some() {
+        // No single-instance hand-over: a headless start must not hand its arguments to a desktop Studio and exit (and a server often has no session bus).
+        builder
+    } else {
+        builder.plugin(single_instance_plugin())
+    };
+    // W.4b: the main window's size, position, screen and maximized state come back on the next start; a saved place
+    // on a screen that is no longer connected is dropped (the plugin checks the monitors). Pop-ups are placed by the
+    // app itself (app-panels.js remembers the panels window), so only "main" is kept here.
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     // A portable copy keeps the main window's place in data/places.json instead (the plugin writes to the PC's profile).
     #[cfg(desktop)]
     let builder = if portable::is_portable() {
@@ -401,6 +428,8 @@ pub fn run() {
             control::cc_control_drop_session,
             #[cfg(desktop)]
             control::cc_control_reply,
+            #[cfg(desktop)]
+            control::cc_control_progress,
             #[cfg(desktop)]
             connect::cc_connect_env,
             #[cfg(desktop)]
@@ -622,7 +651,21 @@ pub fn run() {
             #[cfg(desktop)]
             app.manage(control::Control::default());
             startlog::mark("setup: config read, windows, protocol and engine state managed");
-            app.manage(files::Grants::load(portable::data_file(app.handle(), "grants.json")));
+            // Headless: the grants are this run's --root folders only (nothing read from disk, nothing written back).
+            #[cfg(desktop)]
+            let headless_cfg = headless::config();
+            #[cfg(desktop)]
+            let grants_store = if headless_cfg.is_some() { None } else { portable::data_file(app.handle(), "grants.json") };
+            #[cfg(not(desktop))]
+            let grants_store = portable::data_file(app.handle(), "grants.json");
+            app.manage(files::Grants::load(grants_store));
+            #[cfg(desktop)]
+            if let Some(h) = headless_cfg {
+                let grants = app.state::<files::Grants>();
+                for r in &h.roots {
+                    grants.grant_dir(std::path::Path::new(r));
+                }
+            }
             app.manage(files::Launch::default());
             app.manage(links::Links::default());
             app.manage(links::LaunchApps::default());
@@ -636,8 +679,13 @@ pub fn run() {
             // 0.11 AK.1: `window.ccEdition` = the add-on Library's word for this copy (AddonLibrary::EDITIONS), set before the page
             // scripts so the packed pages' account add-on client (app-addons-account-mount.js) knows where it runs and wakes up.
             let edition = add_on_edition(cfg.store);
+            // `headless`: null, or the frozen { allow, apps, roots, open } of a `--headless` run (headless.rs); the hub page turns the assistants on from it.
+            #[cfg(desktop)]
+            let headless_flag = headless::flags_value(headless::config());
+            #[cfg(not(desktop))]
+            let headless_flag = "null".to_string();
             let flags = format!(
-                "window.__ccShellFlags=Object.freeze({{account:{account_on},suite:{},live:{},mobile:{},nativeFullscreen:{}}});window.ccEdition=window.ccEdition||\"{edition}\";",
+                "window.__ccShellFlags=Object.freeze({{account:{account_on},suite:{},live:{},mobile:{},nativeFullscreen:{},headless:{headless_flag}}});window.ccEdition=window.ccEdition||\"{edition}\";",
                 cfg.suite,
                 cfg!(feature = "live"),
                 cfg!(mobile),
@@ -647,10 +695,16 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 app.manage(updates::Updates::new(cfg.updates.clone(), cfg.portable, portable::data_file(app.handle(), "updates.json")));
-                updates::on_start(app.handle());
-                let cwd = std::env::current_dir().unwrap_or_default();
-                let args: Vec<String> = std::env::args().skip(1).collect();
-                hand_over(app.handle(), args, &cwd);
+                if headless_cfg.is_none() {
+                    updates::on_start(app.handle());
+                    let cwd = std::env::current_dir().unwrap_or_default();
+                    let args: Vec<String> = std::env::args().skip(1).collect();
+                    hand_over(app.handle(), args, &cwd);
+                } else {
+                    // Headless: no update check, and the command line is not a list of files to open (--root takes its value as a word).
+                    #[cfg(target_os = "linux")]
+                    headless_watch(app.handle().clone());
+                }
             }
 
             startlog::mark("setup: update check scheduled, launch arguments handed over");
@@ -670,6 +724,9 @@ pub fn run() {
             match &event {
                 tauri::RunEvent::Ready => startlog::mark("event loop ready"),
                 tauri::RunEvent::ExitRequested { .. } => startlog::mark("exit requested"),
+                // Headless: the assistant server closed, connect.json removed, Xvfb gone, whichever way the run ends.
+                #[cfg(all(desktop, target_os = "linux"))]
+                tauri::RunEvent::Exit => headless_cleanup(app),
                 _ => {}
             }
             // FX.27 / DC.117: macOS passes a double-clicked or "Open With" file as an Apple event, Android as a VIEW intent;
@@ -680,6 +737,35 @@ pub fn run() {
             }
             let _ = (app, event);
         });
+}
+
+/// Headless: close what the run opened. Safe to call more than once.
+#[cfg(all(desktop, target_os = "linux"))]
+fn headless_cleanup<R: Runtime>(app: &AppHandle<R>) {
+    if headless::config().is_some() {
+        control::stop_for_exit(app);
+        headless::stop_xvfb();
+    }
+}
+
+/// Headless: SIGTERM and SIGINT only set a flag (headless.rs); this thread ends Studio cleanly when it sees it. A clean exit that takes
+/// more than five seconds is ended by the process after the same cleanup.
+#[cfg(all(desktop, target_os = "linux"))]
+fn headless_watch<R: Runtime>(app: AppHandle<R>) {
+    std::thread::spawn(move || {
+        while !headless::stop_requested() {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        startlog::mark("headless: stop signal received");
+        headless_cleanup(&app);
+        let h = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(5));
+            headless_cleanup(&h);
+            std::process::exit(0);
+        });
+        app.exit(0);
+    });
 }
 
 /// The one door for "open this" at the start and on a second start: files (paths or `file://`), `ccstudio://` join links and

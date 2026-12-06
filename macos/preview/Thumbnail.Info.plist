@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.getcadcraft.studio.thumbnail</string>
+  <key>CFBundleName</key><string>CadCraft Studio Thumbnails</string>
+  <key>CFBundleExecutable</key><string>CadCraftThumbnail</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>$(CC_VERSION)</string>
+  <key>CFBundleVersion</key><string>$(CC_VERSION)</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.thumbnail</string>
+    <key>NSExtensionPrincipalClass</key><string>CadCraftThumbnail.ThumbnailProvider</string>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>QLSupportedContentTypes</key>
+      <array><string>com.autodesk.dwg</string><string>com.autodesk.dxf</string></array>
+      <key>QLThumbnailMinimumDimension</key><integer>16</integer>
+    </dict>
+  </dict>
+</dict>
+</plist>

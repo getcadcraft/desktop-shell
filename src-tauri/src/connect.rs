@@ -20,9 +20,12 @@ const TABLE: &[(&str, &str, &str, &str, &str)] = &[
     ("codex", "{home}/.codex", "{home}/.codex", "{home}/.codex", "config.toml"),
     ("antigravity", "{home}/.gemini/config", "{home}/.gemini/config", "{home}/.gemini/config", "mcp_config.json"),
     ("gemini", "{home}/.gemini", "{home}/.gemini", "{home}/.gemini", "settings.json"),
+    ("opencode", "{xdgConfig}/opencode", "{xdgConfig}/opencode", "{xdgConfig}/opencode", "opencode.json"),
 ];
+/// A second settings file name in the same folder as a TABLE row (id, file): OpenCode also reads `opencode.jsonc`.
+const ALT_FILES: &[(&str, &str)] = &[("opencode", "opencode.jsonc")];
 /// Programs `which` may look for.
-const PROGRAMS: &[&str] = &["antigravity", "claude", "codex", "gemini", "code"];
+const PROGRAMS: &[&str] = &["antigravity", "claude", "codex", "gemini", "opencode", "code"];
 /// The only command lines `run` may start (Claude Code's own `claude mcp`): add, remove, list.
 const RUNS: &[&[&str]] = &[
     &["mcp", "add", "cadcraft", "--scope", "user", "--", "npx", "-y", "@getcadcraft/mcp", "connect"],
@@ -61,8 +64,9 @@ fn sep(e: &Env) -> &'static str {
 
 /// Is `path` one of the settings files, its dated backup (`.cadcraft-backup-<digits>`) or its temp file (`.cadcraft-tmp`)?
 pub fn allowed_file(path: &str, e: &Env) -> bool {
-    TABLE.iter().any(|row| {
-        let file = format!("{}{}{}", dir_of(row, e), sep(e), row.4);
+    let alts = ALT_FILES.iter().filter_map(|(id, f)| TABLE.iter().find(|r| r.0 == *id).map(|r| (r, *f)));
+    TABLE.iter().map(|r| (r, r.4)).chain(alts).any(|(row, name)| {
+        let file = format!("{}{}{}", dir_of(row, e), sep(e), name);
         path == file
             || path == format!("{file}.cadcraft-tmp")
             || path.strip_prefix(&format!("{file}.cadcraft-backup-")).is_some_and(|d| !d.is_empty() && d.len() <= 14 && d.bytes().all(|b| b.is_ascii_digit()))
@@ -248,6 +252,23 @@ mod tests {
             assert!(!allowed_file(bad, &e), "{bad}");
         }
         assert!(allowed_dir("/home/me/.gemini", &e) && !allowed_dir("/home/me", &e) && !allowed_dir("/home/me/.gemini/x", &e));
+    }
+
+    // GH.20: OpenCode's settings are opencode.json or opencode.jsonc in <XDG config>/opencode, nothing else in that folder
+    #[test]
+    fn opencode_settings_files() {
+        let e = lin();
+        assert!(allowed_file("/home/me/.config/opencode/opencode.json", &e));
+        assert!(allowed_file("/home/me/.config/opencode/opencode.jsonc", &e));
+        assert!(allowed_file("/home/me/.config/opencode/opencode.jsonc.cadcraft-tmp", &e));
+        assert!(allowed_file("/home/me/.config/opencode/opencode.json.cadcraft-backup-202612031200", &e));
+        assert!(!allowed_file("/home/me/.config/opencode/auth.json", &e));
+        assert!(!allowed_file("/home/me/.config/opencode/opencode.jsonc.bak", &e));
+        assert!(allowed_dir("/home/me/.config/opencode", &e) && !allowed_dir("/home/me/.config", &e));
+        assert!(PROGRAMS.contains(&"opencode"));
+        let w = win();
+        assert!(allowed_file("C:\\Users\\me\\.config\\opencode\\opencode.jsonc", &w));
+        assert!(!allowed_file("C:/Users/me/.config/opencode/opencode.json", &w));
     }
 
     #[test]

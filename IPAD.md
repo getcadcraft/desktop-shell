@@ -96,7 +96,10 @@ the outer and inner screens when Apple ships the folding iPhone or its simulator
 
 ## Before the App Store (owner)
 
-- **Export compliance**: App Store Connect asks whether the app uses encryption. Studio uses the system's HTTPS and Studio
+- **Export compliance, owner 2026-12-04 (option A):** `ITSAppUsesNonExemptEncryption` is now `false` in Info.ios.plist, matching what
+  App Store Connect recorded for 0.8.0. With `true` and no compliance code, Apple refused the 0.12.1 upload (409 Invalid Export Compliance
+  Code). The 2026-11-01 note below is kept as history; revisit it with counsel if the answer changes.
+- **Export compliance (2026-11-01, superseded)**: App Store Connect asks whether the app uses encryption. Studio uses the system's HTTPS and Studio
   Live's own end-to-end encryption (SPAKE2 + ChaCha20-Poly1305, standard algorithms in our own code, not only Apple's). Owner 2026-11-01:
   answer **"Standard encryption algorithms instead of, or in addition to, using or accessing the encryption within Apple's operating system"** (not
   "None of the algorithms": that is only for apps with no crypto of their own). `ITSAppUsesNonExemptEncryption` is `true` in Info.ios.plist; the follow-up

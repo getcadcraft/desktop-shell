@@ -1,3 +1,5 @@
 include ':app'
+// Google Play only (build.mjs --asset-pack): the suite as an install-time asset pack, when build.mjs staged it there.
+if (file('suite/src/main/assets/app').exists()) include ':suite'
 
 apply from: 'tauri.settings.gradle'

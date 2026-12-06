@@ -8,10 +8,11 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { hashFile, verifySignature, CADCRAFT_PUBKEY, parsePubkey } from '../lib/verify.mjs';
-import { settings, systemProblem, ensure, cached, prune, run } from '../lib/launcher.mjs';
+import { settings, systemProblem, ensure, cached, prune, run, isHeadless, onPath, XVFB_HINT, FORWARD, headlessTooOld, HEADLESS_FROM } from '../lib/launcher.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0, failed = 0;
@@ -77,6 +78,14 @@ await t('settings: https only, except http on this machine; a test key only for 
   assert.equal(settings({ CADCRAFT_SITE: 'https://mirror.example', CADCRAFT_TEST_PUBKEY: key.pubB64 }).pubkey, CADCRAFT_PUBKEY);
   assert.equal(s.pubkey, key.pubB64);
   assert.equal(settings({}).base, 'https://getcadcraft.com');
+});
+
+await t('headless needs Studio 0.13.0 or newer (FX.768): an older one is refused in words', () => {
+  assert.equal(HEADLESS_FROM, '0.13.0');
+  assert.match(headlessTooOld('0.12.1'), /0\.12\.1 cannot run with --headless: that needs Studio 0\.13\.0 or newer/);
+  assert.equal(headlessTooOld('0.13.0'), null);
+  assert.equal(headlessTooOld('0.14.2'), null);
+  assert.equal(headlessTooOld('1.0.0'), null);
 });
 
 await t('systemProblem: Linux x64 with a desktop only, with a way forward for everyone else', () => {
@@ -157,6 +166,96 @@ await t('a download from another origin than the site is refused', async () => {
   const s2 = settings({ ...env, CADCRAFT_SITE: `http://127.0.0.1:${bad.address().port}`, CADCRAFT_CACHE: path.join(tmp, 'c2') });
   await assert.rejects(ensure(s2), /not on http:\/\/127\.0\.0\.1/);
   bad.close();
+});
+
+// ---- headless: Studio on a server with no display (--headless) ----
+const bin = path.join(tmp, 'bin'); fs.mkdirSync(bin);
+fs.writeFileSync(path.join(bin, 'Xvfb'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+const emptyBin = path.join(tmp, 'emptybin'); fs.mkdirSync(emptyBin);
+// A stand-in for the AppImage: prints the one line Studio prints when its server is up, records its arguments and pid, ends on SIGTERM.
+const ready = '{"cadcraft":"studio","headless":true,"version":"9.9.9","mcp":"http://127.0.0.1:47615/mcp","connect":"/x/connect.json","allow":["read"],"apps":["partcraft"],"roots":[]}';
+const headlessApp = `#!/bin/sh\nprintf '%s|' "$@" > '${out}'\necho $$ > '${path.join(tmp, 'pid.txt')}'\ntrap 'kill $SLEEP 2>/dev/null; exit 0' TERM INT\necho '${ready}'\nsleep 30 &\nSLEEP=$!\nwait $SLEEP\n`;
+const hcache = path.join(tmp, 'hcache');
+fs.mkdirSync(path.join(hcache, '9.9.9'), { recursive: true });
+fs.writeFileSync(path.join(hcache, '9.9.9', 'CadCraft-Studio.AppImage'), headlessApp, { mode: 0o755 });
+fs.writeFileSync(path.join(hcache, '9.9.9', 'ok'), '{}');
+const cliEnv = { PATH: `${bin}:${process.env.PATH}`, HOME: tmp, CADCRAFT_CACHE: hcache };
+const cli = path.join(here, '../cli.mjs');
+
+await t('isHeadless: --headless before any --, or CADCRAFT_HEADLESS=1', () => {
+  assert.equal(isHeadless(['--headless'], {}), true);
+  assert.equal(isHeadless(['--root', '/x', '--headless', '--allow=read'], {}), true);
+  assert.equal(isHeadless([], { CADCRAFT_HEADLESS: '1' }), true);
+  assert.equal(isHeadless([], { CADCRAFT_HEADLESS: '0' }), false);
+  assert.equal(isHeadless(['plan.dwg'], {}), false);
+  assert.equal(isHeadless(['--', '--headless'], {}), false, 'after -- it is a file name for Studio, not ours to read');
+});
+
+await t('systemProblem headless: no display needed, Xvfb is; the sentence names both package managers', () => {
+  const base = { platform: 'linux', arch: 'x64', headless: true };
+  assert.equal(systemProblem({ ...base, env: { PATH: bin } }), null, 'no DISPLAY and still fine');
+  assert.equal(systemProblem({ ...base, env: { PATH: emptyBin } }), XVFB_HINT);
+  assert.equal(systemProblem({ ...base, env: {} }), XVFB_HINT);
+  assert.match(XVFB_HINT, /apt install xvfb/); assert.match(XVFB_HINT, /dnf install xorg-x11-server-Xvfb/);
+  assert.match(systemProblem({ platform: 'darwin', arch: 'arm64', env: { PATH: bin }, headless: true }), /For macOS/, 'other systems still get the way forward');
+  assert.equal(onPath('Xvfb', bin), true); assert.equal(onPath('Xvfb', emptyBin), false); assert.equal(onPath('Xvfb', ''), false);
+});
+
+await t('run hands SIGTERM on to Studio, ends with 0, and leaves no listeners behind', async () => {
+  const proc = new EventEmitter();
+  const p = run(path.join(hcache, '9.9.9', 'CadCraft-Studio.AppImage'), ['--headless'], { fuse: true, env: { PATH: process.env.PATH }, proc });
+  for (let i = 0; i < 100 && !fs.existsSync(path.join(tmp, 'pid.txt')); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.equal(FORWARD.every((sig) => proc.listenerCount(sig) === 1), true);
+  proc.emit('SIGTERM');
+  assert.equal(await p, 0);
+  assert.equal(FORWARD.some((sig) => proc.listenerCount(sig) > 0), false);
+  fs.rmSync(path.join(tmp, 'pid.txt'), { force: true });
+});
+
+await t('cli --headless: arguments reach Studio unchanged, its JSON line comes out on stdout, no display and no terminal', () => {
+  // Stdin is closed and DISPLAY unset, as in a service or a container; SIGTERM ends the stand-in after it printed.
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, '--offline', '--headless', '--root', tmp, '--allow=read,edit', '--apps', 'part'], { env: cliEnv, stdio: ['ignore', 'pipe', 'pipe'] });
+    let so = '', se = '';
+    child.stdout.on('data', (d) => { so += d; if (so.includes('\n') && !child.killed) child.kill('SIGTERM'); });
+    child.stderr.on('data', (d) => { se += d; });
+    child.on('exit', (code) => {
+      try {
+        assert.equal(code, 0, se);
+        assert.equal(so.trim(), ready);
+        assert.deepEqual(JSON.parse(so.trim()).apps, ['partcraft']);
+        assert.equal(fs.readFileSync(out, 'utf8'), `--headless|--root|${tmp}|--allow=read,edit|--apps|part|`);
+        assert.match(se, /Starting CadCraft Studio 9\.9\.9/);
+        assert.doesNotMatch(se, /DISPLAY|desktop/);
+        resolve();
+      } catch (e) { reject(e); }
+    });
+  });
+});
+
+await t('cli --headless stopped by SIGTERM stops Studio too (no process left behind)', () => {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [cli, '--offline'], { env: { ...cliEnv, CADCRAFT_HEADLESS: '1' }, stdio: ['ignore', 'pipe', 'pipe'] });
+    child.stdout.once('data', () => {
+      const pid = Number(fs.readFileSync(path.join(tmp, 'pid.txt'), 'utf8'));
+      child.kill('SIGTERM');
+      child.on('exit', (code) => {
+        setTimeout(() => {
+          try { assert.equal(code, 0); assert.throws(() => process.kill(pid, 0), /ESRCH/, 'Studio is gone'); resolve(); } catch (e) { reject(e); }
+        }, 200);
+      });
+    });
+  });
+});
+
+await t('cli --headless without Xvfb: one plain sentence, exit 3, nothing downloaded', () => {
+  const n = spawnSync(process.execPath, [cli, '--headless'], { encoding: 'utf8', env: { PATH: emptyBin, HOME: tmp, CADCRAFT_CACHE: path.join(tmp, 'never') } });
+  assert.equal(n.status, 3); assert.match(n.stderr, /apt install xvfb/); assert.ok(!fs.existsSync(path.join(tmp, 'never')));
+});
+
+await t('cli --help names --headless', () => {
+  const h = spawnSync(process.execPath, [cli, '--help'], { encoding: 'utf8' });
+  assert.match(h.stdout, /--headless/); assert.match(h.stdout, /Xvfb/);
 });
 
 await t('prune(0) empties the cache', () => {

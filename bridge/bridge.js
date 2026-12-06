@@ -37,6 +37,7 @@
  *   control.start() → {url, port, token}  control.stop()  control.server() → {running, url, port, token}
  *   control.newToken() → token (drops every session)  control.dropSession(id)
  *   control.onRequest(cb(message, session {id}, reply(answer | null)))   Studio's local MCP server (X.5); hub window only
+ *     (AC.24: cb's fourth argument progress(note) passes a notifications/progress note on while the call runs)
  *   links.launch() → ['ccstudio://join/<ROOM>#<secret>', …] (each once)   links.onOpen(cb(url))   Studio's hub only:
  *     invite links the system opened Studio with (LV.25), untouched; the fragment is the session key, never log it
  *   printers {list() → {accepts: 'pdf'|'png', printers: [{name, default, papers[]}]}, print(bytes, {printer, copies, paper, landscape, title})}
@@ -142,8 +143,13 @@
         done = true;
         T.invoke('cc_control_reply', { id, answer: answer === undefined ? null : answer }).catch(() => {});
       };
+      // AC.24: a note on how far the call is, while it runs (Studio streams it to the assistant when the call asked for progress)
+      const progress = (note) => {
+        if (done || !note || typeof note !== 'object') return;
+        T.invoke('cc_control_progress', { id, note }).catch(() => {});
+      };
       if (!controlListener) { done = true; T.invoke('cc_control_reply', { id, answer: null, missing: true }).catch(() => {}); return; }
-      try { controlListener(msg, session, reply); } catch (e) {
+      try { controlListener(msg, session, reply, progress); } catch (e) {
         reply({ jsonrpc: '2.0', id: msg && msg.id !== undefined ? msg.id : null, error: { code: -32603, message: 'Internal error' } });
       }
     },

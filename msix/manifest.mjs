@@ -23,6 +23,9 @@ export function msixVersion(v) {
 /** A FileTypeAssociation Name: lower case letters and digits only (the schema allows nothing else), unique per extension. */
 export const ftaName = (ext) => 'cc' + String(ext).toLowerCase().replace(/[^a-z0-9]/g, '');
 
+/** The Store's limit on <Application> entries in one package. */
+export const MAX_STORE_APPLICATIONS = 8;
+
 /** The Application Id: letters and digits, starts with a letter (the schema's rule). */
 export const appId = (slug) => slug.replace(/[^A-Za-z0-9]/g, '').replace(/^(\d)/, 'A$1');
 
@@ -44,6 +47,8 @@ export function manifest(o) {
   if (!/^[A-Za-z0-9][A-Za-z0-9.\-]{2,49}$/.test(o.identityName)) throw new Error(`manifest: identity name "${o.identityName}" is not a valid package name (3–50 letters, digits, . and -)`);
   if (!/^CN=/.test(o.publisher)) throw new Error('manifest: the publisher must be the "CN=…" string Partner Center gives');
   const apps = o.apps || [];
+  // Partner Center refuses a package with more than 8 <Application> entries (found 2026-12-04, 0.12.1): the hub counts as one.
+  if (apps.length + 1 > MAX_STORE_APPLICATIONS && o.store) throw new Error(`manifest: ${apps.length + 1} applications; the Store allows ${MAX_STORE_APPLICATIONS}`);
   const seen = new Set();
   for (const a of apps) { const id = appId(a.slug); if (seen.has(id) || id === 'Studio') throw new Error(`manifest: app id ${id} clashes`); seen.add(id); }
   const exts = [...new Map((o.fileTypes || []).map((f) => [String(f.ext).toLowerCase(), f])).values()];

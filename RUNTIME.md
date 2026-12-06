@@ -49,3 +49,6 @@ keeps working; it just keeps the old bugs.
 - The updater (W.7) works with the fixed runtime since 0.7: Tauri's v2 updater artifacts sign the installer as built (only
   the old v1 updater rebuilt it with the download bootstrapper). So a Chromium security release reaches installed copies
   through "Check for updates" once the new installer is published (SIGNING.md § Updates); the portable zip only tells.
+- **A headless run on Linux** (`--headless`, README § Studio with no display) uses the same system WebKitGTK as a desktop run, on a private
+  Xvfb display it starts itself, drawn in software (Mesa, `libgl1-mesa-dri`). Nothing about the runtime changes, but the machine needs `xvfb`
+  and the Mesa software driver installed; the .deb's dependencies do not name them. `stores/linux/headless/Dockerfile` installs both.

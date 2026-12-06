@@ -70,6 +70,9 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    // Google Play's base module may be 500 MB at most (PLAY-AAB-DESIGN.md stage 2): with build.mjs --asset-pack the suite
+    // is staged in the :suite module and Play installs it with the app; protocol.rs reads it through the same AssetManager.
+    if (rootProject.file("suite/src/main/assets/app").exists()) assetPacks += listOf(":suite")
 }
 
 kotlin {

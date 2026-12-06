@@ -57,6 +57,7 @@ ok(m.ident.Name === id.identityName && m.ident.Publisher === id.publisher && m.i
 ok(m.apps.length === 9 && m.apps[0][0] === 'Studio' && m.apps[0][1] === null, 'nine applications: Studio, then one per app');
 ok(ALL.every((s, i) => m.apps[i + 1][0] === appId(s) && m.apps[i + 1][1] === `--app=${s}`), 'each app tile starts the same program with --app=<slug>');
 ok(m.apps.every((a) => a[2] === 'CadCraft Studio.exe'), 'every tile runs the one executable');
+{ const hub = parse(make({ apps: [], store: true })); ok(!hub.error && hub.apps.length === 1 && hub.apps[0][0] === 'Studio', 'the Store package: the hub only, one application'); }
 ok(m.types.length === exts.length && exts.every((x) => m.types.includes('.' + x)), `every extension Studio opens is declared (${exts.length})`);
 ok(new Set(m.ftas).size === m.ftas.length, 'file type association names are unique');
 ok(m.proto.join() === 'ccstudio', 'the ccstudio:// link is declared');
@@ -67,6 +68,7 @@ ok(!/default/i.test(xml.replace(/DefaultTile/g, '')), 'no default is claimed for
 
 // Refusals.
 const bad = (o) => { try { make(o); return ''; } catch (x) { return x.message; } };
+ok(/allows 8/.test(bad({ store: true })), 'a Store manifest with 9 applications is refused (Partner Center limit)');
 ok(/publisher/.test(bad({ publisher: 'The Data Design Group' })), 'a publisher that is not CN=… is refused');
 ok(/package name/.test(bad({ identityName: 'x' })), 'a bad identity name is refused');
 ok(/clashes/.test(bad({ apps: [apps[0], apps[0]] })), 'two apps with one id are refused');
@@ -88,11 +90,11 @@ fs.writeFileSync(path.join(stage, 'shell.json'), JSON.stringify({ app: 'studio',
 const exePath = path.join(tmp, 'CadCraft Studio.exe'); fs.writeFileSync(exePath, 'MZ');
 const png = path.join(tmp, 'icon.png');
 spawnSync('python3', ['-I', '-c', 'from PIL import Image; Image.new("RGBA", (512, 512), (200, 30, 30, 255)).save(__import__("sys").argv[1])', png]);
-const lay = buildLayout({ out: tmp, name: 'CadCraft Studio', version: '0.7.0', exe: 'CadCraft Studio.exe', exePath, stage, apps, fileTypes, shellDir: tmp, iconFor: () => png, identity: identityFrom({}) });
+const lay = buildLayout({ out: tmp, name: 'CadCraft Studio', version: '0.7.0', exe: 'CadCraft Studio.exe', exePath, stage, apps: [], fileTypes, shellDir: tmp, iconFor: () => png, identity: identityFrom({}) });
 ok(fs.existsSync(path.join(lay, 'AppxManifest.xml')) && fs.existsSync(path.join(lay, 'app/index.html')) && fs.existsSync(path.join(lay, 'CadCraft Studio.exe')), 'the layout has the manifest, app/ and the program');
 ok(checkLayout(lay).length === 0, 'the layout check passes: every named file exists, store build, no update feed', JSON.stringify(checkLayout(lay)));
 const size = (f) => spawnSync('python3', ['-I', '-c', 'from PIL import Image; import sys; print(*Image.open(sys.argv[1]).size)', path.join(lay, 'Assets', f)], { encoding: 'utf8' }).stdout.trim();
-ok(size('Studio-wide.png') === '310 150' && size('StoreLogo.png') === '50 50' && size('cadcraft-44.png') === '44 44', 'tiles are cut to the sizes the manifest declares');
+ok(size('Studio-wide.png') === '310 150' && size('StoreLogo.png') === '50 50' && size('Studio-44.png') === '44 44', 'tiles are cut to the sizes the manifest declares');
 fs.rmSync(path.join(lay, 'Assets', 'Studio-150.png'));
 ok(checkLayout(lay).some((p) => /Studio-150/.test(p)), 'a missing tile is caught');
 fs.writeFileSync(path.join(lay, 'shell.json'), JSON.stringify({ updates: { endpoint: 'x' }, account: true }));
@@ -111,7 +113,7 @@ ok(/Publisher="CN=The Data Design Group, Inc\., O=The Data Design Group, Inc\., 
 fs.writeFileSync(path.join(wl, 'shell.json'), JSON.stringify({ ...webShell, updates: undefined }));
 ok(checkLayout(wl, 'web').some((p) => /msix-web/.test(p)), 'a website package without its edition is caught');
 fs.writeFileSync(path.join(wl, 'shell.json'), JSON.stringify(webShell));
-const storeLay = buildLayout({ out: tmp, name: 'CadCraft Studio', version: '0.7.0', exe: 'CadCraft Studio.exe', exePath, stage, apps, fileTypes, shellDir: tmp, iconFor: () => png, identity: identityFrom({}), kind: 'store' });
+const storeLay = buildLayout({ out: tmp, name: 'CadCraft Studio', version: '0.7.0', exe: 'CadCraft Studio.exe', exePath, stage, apps: [], fileTypes, shellDir: tmp, iconFor: () => png, identity: identityFrom({}), kind: 'store' });
 fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', account: false, store: true, updates: { edition: 'msix-store' } }));
 ok(checkLayout(storeLay, 'store').length === 0, 'the Store package may say its edition (msix-store, no endpoint)');
 fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', account: false, store: true, updates: { edition: 'msix-store', endpoint: 'https://x' } }));

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0
+     Keys to merge into the Studio bundle's Info.plist (next to macos/Studio.Info.plist) so Finder knows what a .dwg and a .dxf are
+     when no other program on the Mac has said so. They are IMPORTED types: if Autodesk's own app is installed its declaration wins,
+     and the extensions still serve the same type identifiers. ORS.33. -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>UTImportedTypeDeclarations</key>
+  <array>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.autodesk.dwg</string>
+      <key>UTTypeDescription</key><string>DWG drawing</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>dwg</string></array>
+        <key>public.mime-type</key><array><string>image/vnd.dwg</string></array>
+      </dict>
+    </dict>
+    <dict>
+      <key>UTTypeIdentifier</key><string>com.autodesk.dxf</string>
+      <key>UTTypeDescription</key><string>DXF drawing</string>
+      <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+      <key>UTTypeTagSpecification</key>
+      <dict>
+        <key>public.filename-extension</key><array><string>dxf</string></array>
+        <key>public.mime-type</key><array><string>image/vnd.dxf</string></array>
+      </dict>
+    </dict>
+  </array>
+</dict>
+</plist>

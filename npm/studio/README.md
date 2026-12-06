@@ -36,9 +36,42 @@ versions and removes older ones. CadCraft Studio also checks for updates by itse
 
 Other arguments are passed to CadCraft Studio. Anything after `--` goes to it unchanged.
 
+## On a server (no display)
+
+```sh
+npx @getcadcraft/studio --headless --root ~/drawings --allow=read,edit,save,export
+```
+
+`--headless` starts the real Studio with no screen and no person at it: on a private virtual display (Xvfb), with its own
+data folder (your desktop Studio's settings are not touched), no update check and no prompts, and with the assistant
+server on from the start. An AI agent then has the live tools of the apps you list. When the server is ready, Studio
+prints one line of JSON on stdout (what it printed on stderr is plain sentences about what the assistant may touch):
+
+```json
+{"cadcraft":"studio","headless":true,"version":"…","mcp":"http://127.0.0.1:47615/mcp","connect":"/home/me/.config/cadcraft-studio/connect.json","allow":["read","edit"],"apps":["partcraft"],"roots":["/home/me/drawings"]}
+```
+
+| Option (given to Studio) | |
+|---|---|
+| `--root=<folder>` | a folder the assistant may read and write; repeat for more. Without one no file is reachable |
+| `--allow=read,edit,save,export` | permission groups (default `read`; `all` for every group) |
+| `--apps=part,detail,cad,markup` | which apps the assistant gets (default `all`; also bim, model, takeoff, civil) |
+| `--open=<app>` | open that app's window at the start (repeat); otherwise the agent opens apps itself |
+| `--port=<n>` | the assistant server's port (default 47615, else the next free one) |
+| `--print-token` | add the access token to the JSON line |
+
+The same settings can come from the environment: `CADCRAFT_HEADLESS=1`, `CADCRAFT_HEADLESS_ALLOW`,
+`CADCRAFT_HEADLESS_APPS`, `CADCRAFT_HEADLESS_ROOTS` (separated by `:`), `CADCRAFT_HEADLESS_PORT`.
+
+To connect an agent on the same machine: `npx @getcadcraft/mcp connect` (it reads the `connect` file named in the JSON line).
+Stopping the command (Ctrl-C, SIGTERM, a service or container stop) stops Studio, its server and its virtual display.
+A start that cannot go on ends with one plain sentence: exit code 2 for a value that is not understood or a root that is
+not a folder, 3 when Xvfb is not installed (`apt install xvfb`, or `dnf install xorg-x11-server-Xvfb`), 4 when the port is taken.
+No terminal or display is needed to run the launcher itself.
+
 ## Requirements
 
-- Linux on 64-bit x86 (x86_64), with a desktop session (X11 or Wayland). ARM Linux is not built yet.
+- Linux on 64-bit x86 (x86_64), with a desktop session (X11 or Wayland), or with `--headless` and Xvfb. ARM Linux is not built yet.
 - Node.js 18.17 or later (for `npx`).
 - About 300 MB in your cache folder per version.
 - FUSE 2 (`libfuse2`) lets the AppImage mount itself. Without it this package tells the AppImage to unpack itself to a

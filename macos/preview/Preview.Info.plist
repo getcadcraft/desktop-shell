@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>com.getcadcraft.studio.preview</string>
+  <key>CFBundleName</key><string>CadCraft Studio Preview</string>
+  <key>CFBundleExecutable</key><string>CadCraftPreview</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>$(CC_VERSION)</string>
+  <key>CFBundleVersion</key><string>$(CC_VERSION)</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionPointIdentifier</key><string>com.apple.quicklook.preview</string>
+    <key>NSExtensionPrincipalClass</key><string>CadCraftPreview.PreviewProvider</string>
+    <key>NSExtensionAttributes</key>
+    <dict>
+      <key>QLSupportedContentTypes</key>
+      <array><string>com.autodesk.dwg</string><string>com.autodesk.dxf</string></array>
+      <key>QLIsDataBasedPreview</key><true/>
+    </dict>
+  </dict>
+</dict>
+</plist>
