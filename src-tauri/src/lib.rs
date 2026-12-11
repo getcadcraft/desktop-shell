@@ -76,6 +76,7 @@ mod popup_places;
 mod sync_badge;
 #[cfg(desktop)]
 mod update_report;
+#[cfg(desktop)]
 mod updates;
 mod windows;
 
