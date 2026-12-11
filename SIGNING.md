@@ -32,7 +32,7 @@ installed copy can ever be updated in place again. A build picks the key up the 
 
 ```
 set -a; . /var/www/CADCRAFT/secrets/updater/credentials.env; set +a     # TAURI_SIGNING_PRIVATE_KEY(_PASSWORD), CC_UPDATE_PUBKEY
-node build.mjs studio --edition <suite> --webview2-fixed <runtime> --portable          # website .exe + portable zip
+node build.mjs studio --edition <suite> --portable --packed-app                        # website .exe + portable zip
 cd ../stores && node linux/build.mjs studio --edition <suite>                          # .deb + AppImage
 ```
 
@@ -46,7 +46,7 @@ hold a version back, cap at a version, a stepping stone, off for a range, rollou
 
 | Edition (`shell.json`) | Build | What "Check for updates" does |
 |---|---|---|
-| `installer` | `build.mjs` (NSIS, fixed WebView2 runtime) | Tauri updater: download, check the signature, run the new installer, restart |
+| `installer` | `build.mjs` (NSIS; the system's WebView2 since 0.14) | Tauri updater: download, check the signature, run the new installer, restart |
 | `portable` | `build.mjs --portable` | asks the endpoint and **only tells** ("download it", opens /download): a running portable copy can't safely swap its own program, runtime and app folder |
 | `deb`, `appimage` | `stores/linux/build.mjs` (one `shell.json`, edition `linux`: the shell sends `appimage` when it runs as one) | Tauri updater (AppImage replaced; `.deb` through `pkexec dpkg -i`) |
 | `dmg` | `build.mjs --target macos` | entries are recorded, but /download does not publish the `.app.tar.gz` yet: the Mac gets 204 until it does |
@@ -126,7 +126,7 @@ signed by Microsoft and is left as it is.
   Trusted Signing:
   ```
   CC_SIGN_COMMAND='jsign --storetype TRUSTEDSIGNING --keystore <endpoint> --storepass "$(az account get-access-token --resource https://codesigning.azure.net --query accessToken -o tsv)" --alias <account>/<profile> --tsaurl http://timestamp.acs.microsoft.com --tsmode RFC3161 %1' \
-    node build.mjs studio --edition … --webview2-fixed … --version …
+    node build.mjs studio --edition … --version …
   ```
   **Route chosen (owner, 2026-10-15): Azure Artifact Signing**, Basic plan; account `cadcraft-signing` (East US,
   `eus.codesigning.azure.net`), certificate profile `cadcraft-public` (created once Microsoft completes the identity
@@ -145,7 +145,7 @@ uninstaller and the installer, and that the installer carries the signature. The
 ```
 set -a; eval "$(grep -E '^(AZURE_[A-Z_]+|JSIGN_JAR)=' /var/www/CADCRAFT/.env)"; set +a   # only these values from .env
 ./sign-azure.sh --check                        # sign-in
-CC_SIGN_COMMAND="$PWD/sign-azure.sh %1" node build.mjs studio --edition <suite> --webview2-fixed <runtime dir> --version <x.y.z>
+CC_SIGN_COMMAND="$PWD/sign-azure.sh %1" node build.mjs studio --edition <suite> --version <x.y.z>
 node sign-dryrun.mjs verify "out/CadCraft Studio-<x.y.z>-setup.exe"   # subject The Data Design Group, Inc., timestamped
 ```
 When the profile is ready, `sign-azure.sh` stops getting 403 from `eus.codesigning.azure.net`; nothing else changes.

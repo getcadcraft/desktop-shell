@@ -212,6 +212,49 @@ pub fn guarded<T: Send + 'static>(name: &str, f: impl FnOnce() -> T + Send + 'st
     worker.join().map_err(|p| format!("failed: {name} stopped: {}", panic_text(p.as_ref())))
 }
 
+/// One named thread that lives as long as Studio and runs the jobs handed to it, one at a time (0.13.1, suggestion #2594).
+///
+/// macOS only needs it: hidapi schedules its one IOHIDManager on the run loop of the thread that first touched it, and every
+/// later list schedules the devices on that same run loop. With `guarded` that thread ended after the first list, so the
+/// second list handed IOKit a freed run loop and macOS ended Studio (EXC_BREAKPOINT in `cc-hid-list`, CFRunLoopAddSource).
+/// Every call that reaches the manager now runs on this thread, which never ends. A panic in a job is an error for that job.
+#[cfg(any(test, target_os = "macos"))]
+pub struct Keeper {
+    name: &'static str,
+    jobs: Mutex<Option<std::sync::mpsc::Sender<Box<dyn FnOnce() + Send>>>>,
+}
+
+#[cfg(any(test, target_os = "macos"))]
+impl Keeper {
+    pub const fn new(name: &'static str) -> Self { Keeper { name, jobs: Mutex::new(None) } }
+
+    /// Run `f` on the kept thread and hand back what it returns; a panic in it becomes `Err("failed: …")`.
+    /// Never call it from inside one of its own jobs.
+    pub fn run<T: Send + 'static>(&self, f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        use std::sync::mpsc;
+        let name = self.name;
+        let (done, result) = mpsc::channel();
+        let job: Box<dyn FnOnce() + Send> = Box::new(move || {
+            let _ = done.send(std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)));
+        });
+        {
+            let mut jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+            if jobs.is_none() {
+                let (tx, rx) = mpsc::channel::<Box<dyn FnOnce() + Send>>();
+                std::thread::Builder::new().name(name.into()).spawn(move || { for job in rx { job(); } })
+                    .map_err(|e| format!("failed: {e}"))?;
+                *jobs = Some(tx);
+            }
+            jobs.as_ref().and_then(|tx| tx.send(job).ok()).ok_or_else(|| format!("failed: {name} stopped"))?;
+        }
+        match result.recv() {
+            Ok(Ok(v)) => Ok(v),
+            Ok(Err(p)) => Err(format!("failed: {name} stopped: {}", panic_text(p.as_ref()))),
+            Err(_) => Err(format!("failed: {name} stopped")),
+        }
+    }
+}
+
 /// The message a panic carried (the panic hook has already written its place to the start-up log).
 pub fn panic_text(p: &(dyn std::any::Any + Send)) -> String {
     let s = p.downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| p.downcast_ref::<String>().cloned());
@@ -543,10 +586,22 @@ pub mod native {
         out
     }
 
-    /// The multi-axis controllers on this computer, listed on a thread of its own. When listing fails (a panic in hidapi over
+    /// Run `f`, which talks to the computer's HID manager, off the caller's thread; a panic in it becomes an error (#2170).
+    /// macOS: always on the ONE kept thread, because IOKit keeps that thread's run loop (#2594, see `Keeper`).
+    #[cfg(target_os = "macos")]
+    fn hid_job<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        static HID: Keeper = Keeper::new("cc-hid-list");
+        HID.run(f)
+    }
+    #[cfg(windows)]
+    fn hid_job<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        guarded("cc-hid-list", f)
+    }
+
+    /// The multi-axis controllers on this computer, listed off the caller's thread. When listing fails (a panic in hidapi over
     /// one odd device, #2170) the list is empty this time, the start-up log says why, and Studio carries on. Never panics.
     fn scan() -> Vec<(HidRow, CString)> {
-        match guarded("cc-hid-list", || HidApi::new().map(|api| hid_rows(&api)).map_err(|e| e.to_string())) {
+        match hid_job(|| HidApi::new().map(|api| hid_rows(&api)).map_err(|e| e.to_string())) {
             Ok(Ok(rows)) => rows,
             Ok(Err(e)) => { note(&format!("HID devices could not be listed ({})", tidy_text(&e))); Vec::new() }
             Err(e) => { note(&format!("listing HID devices {e}; no 3D mouse until the next list")); Vec::new() }
@@ -574,11 +629,14 @@ pub mod native {
 
     fn hid_read(id: &str, tx: &mpsc::Sender<Result<(), String>>, feed: &Feed<Report>) {
         {
-            let opened = (|| {
+            // found and opened through hid_job: on macOS the manager is only ever touched from its one kept thread (#2594);
+            // the opened device has a read thread of its own inside hidapi and is read from here
+            let want = id.to_string();
+            let opened = hid_job(move || {
                 let api = HidApi::new().map_err(|e| format!("failed: {e}"))?;
-                let (_, path) = hid_rows(&api).into_iter().find(|(r, _)| r.id == id).ok_or_else(|| "gone: the device is not plugged in".to_string())?;
+                let (_, path) = hid_rows(&api).into_iter().find(|(r, _)| r.id == want).ok_or_else(|| "gone: the device is not plugged in".to_string())?;
                 api.open_path(&path).map_err(|e| format!("failed: {e}"))
-            })();
+            }).and_then(|r| r);
             let dev = match opened { Ok(d) => { let _ = tx.send(Ok(())); d } Err(e) => { let _ = tx.send(Err(e)); return; } };
             let mut desc = [0u8; 4096];
             // every 3D mouse numbers its reports; a descriptor that cannot be read is treated the same way
@@ -909,6 +967,21 @@ mod tests {
         let long = guarded("cc-test-long", || -> u8 { std::panic::panic_any(()) }).unwrap_err();
         assert_eq!(long, "failed: cc-test-long stopped: a panic");          // a payload that is not text
         assert!(panic_text(&"x".repeat(500)).len() == 200);
+    }
+
+    // #2594: on macOS every HID manager call runs on ONE thread that never ends (IOKit keeps its run loop).
+    #[test]
+    fn the_kept_thread_is_the_same_for_every_job_and_outlives_a_panic() {
+        static K: Keeper = Keeper::new("cc-test-kept");
+        let id = || K.run(|| (std::thread::current().id(), std::thread::current().name().map(str::to_string))).unwrap();
+        let (first, name) = id();
+        assert_eq!(name.as_deref(), Some("cc-test-kept"));
+        assert_ne!(first, std::thread::current().id());
+        let e = K.run(|| -> u8 { panic!("Slice is not null terminated") }).unwrap_err();
+        assert_eq!(e, "failed: cc-test-kept stopped: Slice is not null terminated");
+        assert_eq!(id().0, first);                                            // the same thread, still there after the panic
+        let callers: Vec<_> = (0..8).map(|i| std::thread::spawn(move || K.run(move || (i, std::thread::current().id())).unwrap())).collect();
+        for (i, c) in callers.into_iter().enumerate() { assert_eq!(c.join().unwrap(), (i, first)); }
     }
 
     #[test]

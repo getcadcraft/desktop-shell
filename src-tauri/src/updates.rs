@@ -2,7 +2,7 @@
 //! Updates (docs/0.4-PART2.md W.7; 0.7 MSIX + one update endpoint): check, ask, then install.
 //!
 //! Where an update comes from depends on how this copy was installed (`Source`):
-//! - **feed** — the website's installer (NSIS, with the fixed WebView2 runtime), the AppImage, the .deb, the Mac's .app: the
+//! - **feed** — the website's installer (NSIS; the system's WebView2 since 0.14), the AppImage, the .deb, the Mac's .app: the
 //!   Tauri updater asks getcadcraft.com's one update endpoint (`/api/v1/updates/{{target}}/{{arch}}/{{current_version}}?edition=…`;
 //!   204 = up to date), downloads the file it names and installs it only when it carries a valid signature from the owner's key.
 //! - **notify** — the portable zip: the same endpoint, but it only says that a newer version exists and opens the download
@@ -36,6 +36,7 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::package;
+use crate::update_report::{self, Progress};
 
 /// Why a check or an install failed, as the code the page gets in front of the message (bridge.js `fail`: `err.code`).
 /// The hub shows its own words for each code; the text after it is for the log and the owner (D7.54, 0.7).
@@ -214,6 +215,8 @@ pub struct Updates {
     flatpak: bool,
     /// 0.12 RL.8: running from an .rpm (dnf / zypper update this copy).
     rpm: bool,
+    /// 0.14 FX.1022: the download in progress (bytes, phase), read by `cc_updates_status` while a feed update installs.
+    progress: Mutex<Option<(Progress, update_report::View)>>,
 }
 
 #[derive(Serialize)]
@@ -239,6 +242,17 @@ pub struct UpdateStatus {
     flatpak: bool,
     /// 0.12 RL.8: an .rpm install (the edition then reads "rpm"): dnf / zypper update this copy, not Studio.
     rpm: bool,
+    /// 0.14 FX.1022: while a feed update downloads or installs: { phase: downloading | installing, got, total (0 = unknown), percent }.
+    progress: Option<ProgressOut>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProgressOut {
+    phase: &'static str,
+    got: u64,
+    total: u64,
+    percent: u8,
 }
 
 fn now_ms() -> u64 {
@@ -272,7 +286,7 @@ impl Updates {
         #[cfg(not(windows))]
         let route = None;
         let prefs = prefs_file.as_ref().and_then(|p| std::fs::read(p).ok()).and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-        Updates { cfg, source, route, prefs_file, prefs: Mutex::new(prefs), busy: Mutex::new(false), flatpak, rpm }
+        Updates { cfg, source, route, prefs_file, prefs: Mutex::new(prefs), busy: Mutex::new(false), flatpak, rpm, progress: Mutex::new(None) }
     }
     /// Automatic checks are ours for every edition with our endpoint behind it: feed, notify and the website MSIX (App
     /// Installer reads the same service). The Store package follows the Store; a sideloaded package has no source.
@@ -362,6 +376,7 @@ impl Updates {
             last: self.prefs.lock().unwrap().last.clone(),
             flatpak: self.flatpak,
             rpm: self.rpm,
+            progress: self.progress.lock().unwrap().as_ref().map(|(_, v)| ProgressOut { phase: v.phase, got: v.got, total: v.total, percent: v.percent }),
         }
     }
 }
@@ -423,6 +438,7 @@ async fn check<R: Runtime>(app: &AppHandle<R>, asked: bool) -> Result<String, St
     };
     let up = app.state::<Updates>();
     *up.busy.lock().unwrap() = false;
+    *up.progress.lock().unwrap() = None;   // 0.14 FX.1022
     if let Err(e) = &r {
         // Keep the newest version seen, so Settings still names it after a failed install.
         let (latest, notes) = up.prefs.lock().unwrap().last.as_ref().map(|l| (l.latest.clone(), l.notes.clone())).unwrap_or_default();
@@ -439,6 +455,17 @@ async fn check<R: Runtime>(app: &AppHandle<R>, asked: bool) -> Result<String, St
     r
 }
 
+/// 0.14 FX.1023: one more request to the update address, only to read its status line: None when it answered 2xx or could not be reached.
+fn probe(url: &str) -> Option<String> {
+    let mut r = crate::account::agent().get(url).call().ok()?;
+    let status = r.status().as_u16();
+    if (200..300).contains(&status) {
+        return None;
+    }
+    let body = r.body_mut().read_to_string().unwrap_or_default();
+    Some(update_report::http_detail(status, &body.chars().take(2000).collect::<String>()))
+}
+
 async fn check_feed<R: Runtime>(app: &AppHandle<R>, asked: bool, source: Source) -> Result<String, String> {
     let up = app.state::<Updates>();
     let cfg = up.cfg.clone().unwrap_or_default();
@@ -446,7 +473,23 @@ async fn check_feed<R: Runtime>(app: &AppHandle<R>, asked: bool, source: Source)
     let updater = app.updater_builder().pubkey(cfg.pubkey.clone()).endpoints(vec![url]).and_then(|b| b.build()).map_err(|e| failure(&e))?;
     let name = app.package_info().name.clone();
     let current = app.package_info().version.to_string();
-    let update = updater.check().await.map_err(|e| failure(&e))?;
+    let update = match updater.check().await {
+        Ok(u) => u,
+        Err(e) => {
+            // 0.14 FX.1023: the updater keeps no HTTP status (a 400 from the service reads as "no release"); ask the same address once more for
+            // its status line, so a wrong edition is told apart from a network problem ("feed: HTTP 400 bad_edition").
+            let msg = failure(&e);
+            let code = failure_code(&e);
+            if code == "feed" || code == "network" {
+                let filled = update_report::fill_endpoint(&endpoint_for(&cfg.endpoint, &up.edition()), std::env::consts::OS, std::env::consts::ARCH, &current);
+                let probed = tauri::async_runtime::spawn_blocking(move || probe(&filled)).await.ok().flatten();
+                if let Some(detail) = probed {
+                    return Err(format!("feed: {detail}"));
+                }
+            }
+            return Err(msg);
+        }
+    };
     let Some(update) = update else {
         up.remember("current", "", "", asked);
         if asked {
@@ -476,7 +519,31 @@ async fn check_feed<R: Runtime>(app: &AppHandle<R>, asked: bool, source: Source)
     up.remember("installing", &update.version, &notes, asked);
     up.log(&format!("installing {} (from {current})", update.version));
     // The signature is checked against the owner's key before anything runs.
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| failure(&e))?;
+    // 0.14 FX.1022: bytes of the total into the status Settings › Updates reads, then the "installing, Studio restarts" phase before the restart.
+    *up.progress.lock().unwrap() = Some((Progress::new(), update_report::View { phase: "downloading", got: 0, total: 0, percent: 0 }));
+    let (on_chunk, on_done) = (app.clone(), app.clone());
+    update
+        .download_and_install(
+            move |chunk, total| {
+                let u = on_chunk.state::<Updates>();
+                let mut g = u.progress.lock().unwrap();
+                if let Some((p, view)) = g.as_mut() {
+                    if let Some(v) = p.push(chunk as u64, total, now_ms()) {
+                        *view = v;
+                    }
+                }
+            },
+            move || {
+                let u = on_done.state::<Updates>();
+                let mut g = u.progress.lock().unwrap();
+                if let Some((p, view)) = g.as_mut() {
+                    *view = p.installing();
+                }
+                u.log("downloaded; checking the signature and installing");
+            },
+        )
+        .await
+        .map_err(|e| failure(&e))?;
     app.restart();
 }
 

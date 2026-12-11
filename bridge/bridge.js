@@ -36,6 +36,7 @@
  *     ("CadCraft", … in the Start menu / app menu, `--app=<slug>`, SD.6) open Studio straight into that app
  *   control.start() → {url, port, token}  control.stop()  control.server() → {running, url, port, token}
  *   control.newToken() → token (drops every session)  control.dropSession(id)
+ *   control.notice(note, sessionIds?) → count   0.14: a notifications/cadcraft/changed notice to the open event streams (GET /mcp); hub window only
  *   control.onRequest(cb(message, session {id}, reply(answer | null)))   Studio's local MCP server (X.5); hub window only
  *     (AC.24: cb's fourth argument progress(note) passes a notifications/progress note on while the call runs)
  *   links.launch() → ['ccstudio://join/<ROOM>#<secret>', …] (each once)   links.onOpen(cb(url))   Studio's hub only:
@@ -492,6 +493,8 @@
       newToken: () => call('cc_control_new_token'),
       dropSession: (id) => call('cc_control_drop_session', { id: String(id) }),
       onRequest: (cb) => { controlListener = typeof cb === 'function' ? cb : null; },
+      // 0.14: pass one `notifications/cadcraft/changed` notice to the open GET /mcp streams (sessionIds = only those; left out = all) → how many took it
+      notice: (note, sessionIds) => call('cc_control_notice', { note, sessions: Array.isArray(sessionIds) ? sessionIds.map(String) : null }),
     }),
     connect: Object.freeze({   // AC.2: Studio's Connect your AI; native side only touches the AI apps' own settings files (connect.rs)
       env: () => call('cc_connect_env'),

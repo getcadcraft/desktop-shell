@@ -370,6 +370,9 @@ pub fn cloud_path_allowed(path: &str) -> bool {
         // (no second sign-in, no token in the page); the site takes a sync-scope token on all three (ApiTokens SYNC_PATHS, addons/package.php)
         || exact_or_query("/api/v1/account/addons")
         || exact_or_query("/api/v1/account/addons/merge")
+        // 0.14 Lane L (Studio size): the language choice follows the account: the person's preferences document (sync-scope on the site,
+        // ApiTokens SYNC_PATHS), which app-lang-boot.js reads and writes in every window (the write is a POST: this proxy has no PUT)
+        || exact_or_query("/api/v1/prefs")
         || addon_package_path(path))
         && !path.contains("..")
         && !path.contains('#')
@@ -479,12 +482,12 @@ mod tests {
             "/api/v1/live/check?app=cadcraft", "/api/v1/live/rooms", "/api/v1/live/end", "/api/v1/live/assertion",
             "/api/v1/connect/studio/session", "/api/v1/connect/studio/settings", "/api/v1/connect/studio/settings?x=1",
             "/api/v1/team/comments?drawing=x", "/api/v1/team/notifications", "/api/v1/team/model?project=x", "/api/v1/team/lines",
-            "/api/v1/account/addons", "/api/v1/account/addons?edition=desktop&app=cadcraft", "/api/v1/account/addons/merge", "/addons/package/own-ai-key/0.11.0"] {
+            "/api/v1/account/addons", "/api/v1/account/addons?edition=desktop&app=cadcraft", "/api/v1/account/addons/merge", "/addons/package/own-ai-key/0.11.0", "/api/v1/prefs", "/api/v1/prefs?x=1"] {
             assert!(cloud_path_allowed(ok), "{ok}");
         }
         for no in ["/api/v1/men", "/api/v1/me/avatars", "/api/v1/live/relay/host", "/api/v1/live/rooms/../../admin",
             "/api/v1/library/items", "/api/v1/me/avatar%2f..", "/api/v1/connect/relay/verify", "/api/v1/connect/studio/", "/api/v1/connect/studio/other", "/oauth/token", "/api/v1/live/keys", "/api/v1/sync/x#y", "/api/v1/me/ x", "/api/v1/team/", "/api/v1/team/other", "/api/v1/team/comments/../x", "/api/v1/team/commentsx",
-            "/api/v1/account/addonsx", "/api/v1/account/addons/other", "/api/v1/account/database", "/addons/package/own-ai-key", "/addons/package/own-ai-key/0.11.0/x",
+            "/api/v1/account/addonsx", "/api/v1/account/addons/other", "/api/v1/account/database", "/api/v1/prefsx", "/api/v1/prefs/other", "/api/v1/prefs#x", "/api/v1/prefs/../me", "/addons/package/own-ai-key", "/addons/package/own-ai-key/0.11.0/x",
             "/addons/package/Own/0.11.0", "/addons/package/own-ai-key/v1.0.0", "/addons/package/../admin/0.11.0", "/addons/own-ai-key"] {
             assert!(!cloud_path_allowed(no), "{no}");
         }

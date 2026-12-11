@@ -16,6 +16,14 @@ fn main() {
     let midi = native::midi_list();
     println!("MIDI inputs: {} ({} ms)", midi.len(), t.elapsed().as_millis());
     for r in &midi { println!("  {}  {}", r.id, r.name); }
+    // #2594: listing again and again must never end the program (macOS ended it on the second list in 0.12.0-0.13.0)
+    if std::env::args().nth(1).as_deref() == Some("repeat") {
+        for i in 1..=40 {
+            std::thread::sleep(Duration::from_millis(150));
+            println!("list {i}: {} 3D mice", native::hid_list().len());
+        }
+        return;
+    }
     if std::env::args().nth(1).as_deref() != Some("read") { return; }
     let (hh, mh): (Hub<Report>, Hub<MidiMsg>) = (Hub::default(), Hub::default());
     if let Some(r) = hid.first() {

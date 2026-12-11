@@ -57,7 +57,7 @@ desktop-shell/
   bridge/*.html         the shell's own pages (.shell/account.html sign-in, .shell/carry.html), words via shell-i18n.js
   lang/                 the shell's own words: en.json + es-MX.json and id.json (drafts), keys desktop.*
   macos/                Studio's Info.plist keys + Mac App Store entitlements (not built yet: S.5/S.6 need a Mac)
-  webview2.mjs          is the WebView2 runtime current? (build.mjs refuses an old one; RUNTIME.md = the routine)
+  webview2.mjs          the runtime-age rule of 0.13 and older (no build uses it since 0.14; RUNTIME.md)
   SIGNING.md            code signing (W.6): what the owner provides, how builds sign; sign-preflight.mjs = what is missing
   updater-feed.mjs      the update entries (one per signed file and edition) the site's update endpoint serves (add / list / check)
   updater-key.pub       the owner's updater public key (the private key: /var/www/CADCRAFT/secrets/updater, never here)
@@ -179,8 +179,7 @@ node build.mjs cadcraft --edition <dir> # an edition folder packed already
 node build.mjs cadcraft --target linux  # unbundled Linux binary (tests)
 node build.mjs studio --edition <suite> # Studio: hub + eight apps (the studio repo's pack/suite.mjs)
 node build.mjs cadcraft --store --edition <store edition zip>   # store package: no sign-in, no update feed
-node build.mjs cadcraft --edition <zip> --webview2-fixed <extracted cab> --version 0.10.1   # carries WebView2 (~230 MB)
-node build.mjs studio --edition <suite> --webview2-fixed <runtime> --portable   # + out/<Name>-<v>-portable.zip: unpack and run, data beside it (portable/layout.mjs)
+node build.mjs studio --edition <suite> --portable --packed-app   # + out/<Name>-<v>-portable.zip: unpack and run, data beside it (portable/layout.mjs)
 node build.mjs studio --edition <suite> --store --msix            # the Store's .msix (packed here; msix/PACK.md)
 node build.mjs studio --edition <suite> --msix                    # the website's .msix + .appinstaller (signed with CC_MSIX_SIGN_COMMAND)
 node build.mjs studio --edition <suite> --target android          # tablets: a test APK (debug-signed, with sign-in)
@@ -188,11 +187,10 @@ node build.mjs studio --edition <suite> --target android --release   # the Googl
 node build.mjs studio --edition <suite> --target ios [--release]     # on a Mac (IPAD.md): a test .ipa, or the App Store Connect export
 ```
 
-`--webview2-fixed` puts Microsoft's WebView2 Fixed Version runtime (the extracted
-`Microsoft.WebView2.FixedVersionRuntime.<v>.x64.cab`, from Microsoft's WebView2 download page) in the install as
-`webview2/`, so the installer never asks for WebView2. It needs a Linux cross-build. The runtime never updates itself:
-rebuild with a newer one for Chromium security fixes (the routine: `RUNTIME.md`). `build.mjs` refuses a runtime older
-than the newest Edge Stable release of its major (`webview2.mjs`). Since 0.7 it carries the updater (v2 artifacts keep the runtime).
+Since 0.14 the installer carries no WebView2: it uses the system's Evergreen runtime and, when that is missing, runs
+Microsoft's bootstrapper silently (one status line, no message; `RUNTIME.md`). The portable zip carries none either: its README and the
+download page say it needs WebView2, and the program offers Microsoft's download when it is missing (`runtime_check.rs`).
+`--webview2-fixed` is ignored now.
 
 Needs: Rust + `cargo tauri` + `cargo-xwin` (Windows cross-compile), NSIS (`makensis`), Python 3 + Pillow, and for
 Linux/tests `libwebkit2gtk-4.1-dev`, `webkit2gtk-driver`, `xvfb`, `matchbox-window-manager`. MSI and code signing need

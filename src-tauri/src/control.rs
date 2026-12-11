@@ -9,7 +9,7 @@
 //! request (32 random bytes, base64url; made at start and by newToken(); compared in constant time; never in a URL) else
 //! 401 + WWW-Authenticate · Host other than 127.0.0.1:<port> / localhost:<port> → 403 · any Origin header → 403 ·
 //! POST /mcp (JSON answers, no SSE): `initialize` issues Mcp-Session-Id (32 hex); later requests need it (missing 400,
-//! unknown 404); a notification or response → 202; GET → 405; DELETE with the session → 204 (0.8: a request whose
+//! unknown 404); a notification or response → 202; GET → 405 (with a session and Accept: text/event-stream: the change-notice stream, below); DELETE with the session → 204 (0.8: a request whose
 //! `params._meta` carries `io.modelcontextprotocol/protocolVersion` is MCP 2026-07-28 and needs no session: the headers
 //! MCP-Protocol-Version / Mcp-Method / Mcp-Name must equal the body, else 400 with -32020; protocol errors answer 400; see
 //! `modern_check` and docs/AI-CONNECT-SPEC.md § 0, § 1.4; the address and token are also written to `connect.json`, a file only
@@ -23,6 +23,11 @@
 //! answer, then the end). A call that sends no progress before its answer is answered with plain JSON exactly as before, so
 //! clients that never ask for progress see nothing new. While progress keeps coming the wait is measured from the last note
 //! (`ANSWER_WAIT` of silence, at most `LONGEST_WAIT` in all). Cancelling stays `notifications/cancelled`, as before.
+//!
+//! Change notices (0.14): `GET /mcp` with `Mcp-Session-Id` and `Accept: text/event-stream` opens one stream per session (a new GET
+//! replaces the old; a keep-alive comment every 15 s; it ends with DELETE of the session, a new token, or stop). The hub passes
+//! `notifications/cadcraft/changed` notices in (`cc_control_notice`, to chosen sessions or all); Studio only checks the method and
+//! the size. GET without a session stays 405, an unknown session 404, no event-stream in Accept 406; the token rule is the same.
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -189,6 +194,73 @@ pub fn token_matches(given: &str, token: &str) -> bool {
 
 struct Session {
     last: Instant,
+    /// The open change-notice stream of this session (GET /mcp), if any. A new GET replaces it; dropping it (DELETE, end of the session) ends the stream.
+    tx: Option<mpsc::Sender<Value>>,
+}
+
+/// Change notices (`notifications/cadcraft/changed`): the hub passes them on; Studio only checks the method and the size.
+pub const NOTICE_METHOD: &str = "notifications/cadcraft/changed";
+const NOTICE_MAX: usize = 16 * 1024;
+const KEEP_ALIVE: Duration = Duration::from_secs(15);
+
+/// Hand one notice to the open streams: `to` = those sessions only (the hub filters per session), None = every open stream.
+/// Returns how many streams took it. A notice that is not ours or too big goes nowhere.
+fn push_notice(run: &Running, note: &Value, to: Option<&[String]>) -> usize {
+    if note.get("method").and_then(|m| m.as_str()) != Some(NOTICE_METHOD) || note.to_string().len() > NOTICE_MAX {
+        return 0;
+    }
+    let mut n = 0;
+    let mut ss = run.sessions.lock().unwrap();
+    for (id, s) in ss.iter_mut() {
+        if to.is_some_and(|t| !t.iter().any(|x| x == id)) {
+            continue;
+        }
+        if let Some(tx) = &s.tx {
+            if tx.send(note.clone()).is_ok() {
+                n += 1;
+            } else {
+                s.tx = None;
+            }
+        }
+    }
+    n
+}
+
+/// GET /mcp with a session: one `text/event-stream` per session: the notices as events, a keep-alive comment every 15 s. Ends when
+/// a newer GET replaces it, or the session ends (DELETE, new token, stop), or the client goes.
+fn serve_stream(run: &Running, req: tiny_http::Request, session: &str) {
+    let (tx, rx) = mpsc::channel::<Value>();
+    {
+        let mut ss = run.sessions.lock().unwrap();
+        let Some(s) = ss.get_mut(session) else { return reply(req, 404, Some(&rpc_err(&Value::Null, -32000, "No such session")), &[]) };
+        s.tx = Some(tx);
+        s.last = Instant::now();
+    }
+    let mut wr = req.into_writer();
+    if send_piece(&mut wr, stream_head(&[("Mcp-Session-Id", session.to_string())]).as_bytes()).is_err() || send_piece(&mut wr, &chunk(b": open\n\n")).is_err() {
+        return;
+    }
+    loop {
+        match rx.recv_timeout(KEEP_ALIVE) {
+            Ok(note) => {
+                if send_piece(&mut wr, &chunk(sse_event(&note).as_bytes())).is_err() {
+                    return;
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                if send_piece(&mut wr, &chunk(b": keep-alive\n\n")).is_err() {
+                    return;
+                }
+                if let Some(s) = run.sessions.lock().unwrap().get_mut(session) {
+                    s.last = Instant::now();
+                }
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => {
+                let _ = send_piece(&mut wr, b"0\r\n\r\n");
+                return;
+            }
+        }
+    }
 }
 
 const META_V: &str = "io.modelcontextprotocol/protocolVersion";
@@ -426,6 +498,19 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Waiting, ()>, run: &Running, 
     let mcp = path == "/mcp";
     let sid = header(&req, "Mcp-Session-Id");
     let method = req.method().as_str().to_ascii_uppercase();
+    if method == "GET" && mcp {
+        let accepts = header(&req, "Accept").unwrap_or_default().to_ascii_lowercase().split(',').any(|a| a.trim().split(';').next().unwrap_or("").trim() == "text/event-stream");
+        let Some(s) = sid else {
+            return reply(req, 405, Some(&rpc_err(&null, -32000, "No event stream here: POST JSON-RPC messages, or GET with Mcp-Session-Id")), &[("Allow", "POST, GET, DELETE".into())]);
+        };
+        if !run.sessions.lock().unwrap().contains_key(&s) {
+            return reply(req, 404, Some(&rpc_err(&null, -32000, "This session has ended; initialize again")), &[]);
+        }
+        if !accepts {
+            return reply(req, 406, Some(&rpc_err(&null, -32000, "Accept: text/event-stream is needed")), &[]);
+        }
+        return serve_stream(run, req, &s);
+    }
     if method == "GET" {
         return reply(req, 405, Some(&rpc_err(&null, -32000, "No event stream here: POST JSON-RPC messages")), &[("Allow", "POST, DELETE".into())]);
     }
@@ -434,7 +519,7 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Waiting, ()>, run: &Running, 
         return if gone { reply(req, 204, None, &[]) } else { reply(req, 404, Some(&rpc_err(&null, -32000, "No such session")), &[]) };
     }
     if method != "POST" {
-        let allow = if mcp { "POST, DELETE" } else { "POST" };
+        let allow = if mcp { "POST, GET, DELETE" } else { "POST" };
         return reply(req, 405, Some(&rpc_err(&null, -32000, "POST only")), &[("Allow", allow.into())]);
     }
     let ctype = header(&req, "Content-Type").unwrap_or_default().to_ascii_lowercase();
@@ -471,7 +556,7 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Waiting, ()>, run: &Running, 
                 }
             }
             let s = session_id();
-            ss.insert(s.clone(), Session { last: Instant::now() });
+            ss.insert(s.clone(), Session { last: Instant::now(), tx: None });
             s
         } else {
             let Some(s) = sid else {
@@ -490,7 +575,7 @@ fn handle(forward: &dyn Fn(&Value, &str) -> Result<Waiting, ()>, run: &Running, 
             .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
             .collect();
         let s = format!("control:{}", if cid.is_empty() { "control" } else { &cid });
-        run.sessions.lock().unwrap().entry(s.clone()).or_insert(Session { last: Instant::now() });
+        run.sessions.lock().unwrap().entry(s.clone()).or_insert(Session { last: Instant::now(), tx: None });
         s
     };
     if let Some(s) = run.sessions.lock().unwrap().get_mut(&session) {
@@ -675,6 +760,16 @@ pub fn cc_control_reply<R: Runtime>(window: WebviewWindow<R>, ctl: State<'_, Con
         let _ = tx.send(Event::Answer(answer));
     }
     Ok(())
+}
+
+/// Change notices: the hub passes one notice (`notifications/cadcraft/changed`) to the open GET streams, to `sessions` only or, left
+/// out, to all. Returns how many streams took it.
+#[tauri::command]
+pub fn cc_control_notice<R: Runtime>(window: WebviewWindow<R>, ctl: State<'_, Control>, note: Value, sessions: Option<Vec<String>>) -> Result<usize, String> {
+    if window.label() != "main" {
+        return Err("not_allowed: only the hub".into());
+    }
+    Ok(ctl.running.lock().unwrap().as_ref().map(|r| push_notice(r, &note, sessions.as_deref())).unwrap_or(0))
 }
 
 /// AC.24: a progress note for message `id`, while the hub still works on it. Studio rebuilds the notification from it with the
@@ -955,6 +1050,87 @@ mod tests {
         let (body, name) = modern("quick", meta(Some("tok-3")));
         let (head, _) = send(&body, &name, "application/json, text/event-stream");
         assert!(head.to_ascii_lowercase().contains("content-type: application/json"), "{head}");
+        run.server.unblock();
+    }
+
+    /// Change notices: GET without a session is 405, with an unknown one 404, without event-stream 406; with a session it opens a
+    /// stream that gets the notices pushed (only to the chosen sessions), a second GET replaces the first, DELETE closes it.
+    #[test]
+    fn the_notice_stream() {
+        use std::io::{BufRead, BufReader, Read, Write};
+        use std::net::TcpStream;
+        let (server, port) = (47770..47790).find_map(|p| tiny_http::Server::http(("127.0.0.1", p)).ok().map(|s| (s, p))).unwrap();
+        let run = Arc::new(Running { port, token: Mutex::new(random_token()), sessions: Mutex::new(HashMap::new()), server: Arc::new(server) });
+        let r2 = run.clone();
+        std::thread::spawn(move || {
+            for req in r2.server.incoming_requests() {
+                let r3 = r2.clone();
+                std::thread::spawn(move || handle(&|_m: &Value, _s: &str| -> Result<Waiting, ()> { Err(()) }, &r3, req));
+            }
+        });
+        let token = run.token.lock().unwrap().clone();
+        for sid in ["aaaa", "bbbb"] {
+            run.sessions.lock().unwrap().insert(sid.into(), Session { last: Instant::now(), tx: None });
+        }
+        let open = |method: &str, sid: Option<&str>, accept: &str, tok: &str| -> (String, BufReader<TcpStream>) {
+            let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+            s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+            let sidh = sid.map(|x| format!("Mcp-Session-Id: {x}\r\n")).unwrap_or_default();
+            write!(s, "{method} /mcp HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nAuthorization: Bearer {tok}\r\nAccept: {accept}\r\n{sidh}Content-Length: 0\r\n\r\n").unwrap();
+            let mut r = BufReader::new(s);
+            let mut head = String::new();
+            loop {
+                let mut l = String::new();
+                r.read_line(&mut l).unwrap();
+                if l == "\r\n" || l.is_empty() {
+                    break;
+                }
+                head.push_str(&l);
+            }
+            (head, r)
+        };
+        let es = "text/event-stream";
+        assert!(open("GET", None, es, &token).0.starts_with("HTTP/1.1 405"));
+        assert!(open("GET", Some("nope"), es, &token).0.starts_with("HTTP/1.1 404"));
+        assert!(open("GET", Some("aaaa"), "application/json", &token).0.starts_with("HTTP/1.1 406"));
+        assert!(open("GET", Some("aaaa"), es, "wrong").0.starts_with("HTTP/1.1 401"), "no stream without the token");
+        let read_event = |r: &mut BufReader<TcpStream>| -> String {
+            let mut size = String::new();
+            r.read_line(&mut size).unwrap();
+            let n = usize::from_str_radix(size.trim(), 16).unwrap();
+            let mut data = vec![0u8; n + 2];
+            r.read_exact(&mut data).unwrap();
+            String::from_utf8(data[..n].to_vec()).unwrap()
+        };
+        let note = |seq: u64| json!({ "jsonrpc": "2.0", "method": NOTICE_METHOD, "params": { "seq": seq, "app": "partcraft", "kind": "changed", "ids": ["p1"] } });
+        let (head, mut a1) = open("GET", Some("aaaa"), es, &token);
+        assert!(head.starts_with("HTTP/1.1 200") && head.to_ascii_lowercase().contains("text/event-stream"), "{head}");
+        assert!(read_event(&mut a1).starts_with(':'));
+        let (_, mut b1) = open("GET", Some("bbbb"), es, &token);
+        assert!(read_event(&mut b1).starts_with(':'));
+        // to one session only, then to all; other methods and sessions without a stream take nothing
+        assert_eq!(push_notice(&run, &note(1), Some(&["aaaa".to_string()])), 1);
+        assert_eq!(push_notice(&run, &json!({ "method": "notifications/progress" }), None), 0);
+        assert_eq!(push_notice(&run, &note(2), None), 2);
+        let e = read_event(&mut a1);
+        let v: Value = serde_json::from_str(e.lines().find(|l| l.starts_with("data: ")).unwrap()[6..].trim()).unwrap();
+        assert_eq!((v["method"].as_str(), v["params"]["seq"].as_u64(), v["params"]["ids"][0].as_str()), (Some(NOTICE_METHOD), Some(1), Some("p1")));
+        assert!(read_event(&mut a1).contains("\"seq\":2"));
+        assert!(read_event(&mut b1).contains("\"seq\":2"), "b never saw seq 1");
+        // a second GET for the same session replaces the first: the first ends, the new one gets the notices
+        let (_, mut a2) = open("GET", Some("aaaa"), es, &token);
+        assert!(read_event(&mut a2).starts_with(':'));
+        let mut rest = String::new();
+        a1.read_to_string(&mut rest).unwrap_or_default();
+        assert_eq!(push_notice(&run, &note(3), Some(&["aaaa".to_string()])), 1);
+        assert!(read_event(&mut a2).contains("\"seq\":3"));
+        // DELETE of the session closes its stream (the chunked body ends)
+        let (head, _) = open("DELETE", Some("aaaa"), "application/json", &token);
+        assert!(head.starts_with("HTTP/1.1 204"), "{head}");
+        let mut size = String::new();
+        a2.read_line(&mut size).unwrap();
+        assert_eq!(size.trim(), "0", "the stream ends when its session ends");
+        assert_eq!(push_notice(&run, &note(4), Some(&["aaaa".to_string()])), 0);
         run.server.unblock();
     }
 

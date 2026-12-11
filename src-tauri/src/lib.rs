@@ -45,6 +45,7 @@ mod live;
 mod mobile;
 mod package;
 mod portable;
+mod runtime_check;   // 0.14: Windows without a WebView2 runtime gets one plain message, not a blank window
 #[cfg(desktop)]
 mod print;
 mod protocol;
@@ -74,6 +75,7 @@ mod popup_places;
 // The sync state on the taskbar button / dock icon (0.11 SCF.9): sync_badge.rs (std-only), the command in windows.rs.
 mod sync_badge;
 #[cfg(desktop)]
+mod update_report;
 mod updates;
 mod windows;
 
@@ -319,6 +321,11 @@ pub fn run() {
     #[cfg(not(desktop))]
     portable::init();
     startlog::mark(if portable::is_portable() { "portable copy found" } else { "installed copy (no portable data folder)" });
+    // 0.14: no package carries the WebView2 runtime; without one the person is told where to get it and the start ends here.
+    #[cfg(windows)]
+    if !runtime_check::ensure(&std::env::current_exe().ok().and_then(|e| e.file_stem().map(|n| n.to_string_lossy().into_owned())).unwrap_or_else(|| "CadCraft Studio".into())) {
+        return;
+    }
     // Linux (0.7 D7.57): before WebKitGTK starts, so a driver it can't draw with gives a window, not a black one.
     #[cfg(target_os = "linux")]
     linux::guard();
@@ -430,6 +437,8 @@ pub fn run() {
             control::cc_control_reply,
             #[cfg(desktop)]
             control::cc_control_progress,
+            #[cfg(desktop)]
+            control::cc_control_notice,
             #[cfg(desktop)]
             connect::cc_connect_env,
             #[cfg(desktop)]

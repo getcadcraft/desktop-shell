@@ -51,25 +51,32 @@ repo `fixtures/` (e.g. `fixtures/dwg/kitchen-equipment.dwg` for CadCraft).
 
 18. `msiexec /i <App>-<version>.msi /qn` as an administrator → installed for all users; `msiexec /x … /qn` removes it.
 
-## Studio with WebView2 inside (SD.2; 0.4.1 and later)
+## Studio and WebView2 (0.14 and later: the system's runtime; RUNTIME.md)
 
-From 0.4.1 Studio carries its own web engine (RUNTIME.md). Run sections 1–4 with `CadCraft Studio-<version>-setup.exe`,
-then these, on **(a) a clean Windows 10 with no WebView2 runtime** (check first: Settings › Apps has no "Microsoft Edge
-WebView2 Runtime", and `HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`
-is absent) and **(b) a Windows 11**:
+From 0.14 the installer carries no web engine: it uses the system's WebView2 and installs it silently when it is missing.
+Run sections 1–4 with `CadCraft Studio-<version>-setup.exe`, then these, on **(a) a clean Windows 10 with no WebView2
+runtime** (check first: Settings › Apps has no "Microsoft Edge WebView2 Runtime", and
+`HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}` is absent) and **(b) a Windows 11**:
 
-- W1. The installer never mentions WebView2 and never downloads anything (try it with the network unplugged on (a)).
-- W2. `%LOCALAPPDATA%\CadCraft Studio\webview2\msedgewebview2.exe` exists; its version (Properties › Details) matches
-  `WebView2-NOTICE.txt` beside the exe.
-- W3. `icacls "%LOCALAPPDATA%\CadCraft Studio\webview2"` lists `APPLICATION PACKAGE AUTHORITY\ALL APPLICATION PACKAGES`
-  and `…\ALL RESTRICTED APPLICATION PACKAGES` with `(OI)(CI)(RX)`.
+- W1. On (b): the installer never mentions WebView2 and downloads nothing (it works with the network unplugged).
+- W2. On (a), online: no window or message of Microsoft's appears; the progress list (Show details) carries one line,
+  "Installing WebView2...", then the install goes on. Afterwards Settings › Apps lists "Microsoft Edge WebView2 Runtime".
+- W3. On (a), network unplugged: the install stops with the WebView2 line as the reason, and no half-installed Studio
+  is left in the Start menu. Plug the network in and run it again: it finishes.
 - W4. Studio starts and the hub draws (no blank window); open CadCraft and PartCraft from the hub. Task Manager › Details:
-  the `msedgewebview2.exe` processes run from the install folder, not `C:\Program Files (x86)\Microsoft\EdgeWebView`.
+  the `msedgewebview2.exe` processes run from Microsoft's folder (`…\Microsoft\EdgeWebView\Application`); the install
+  folder has no `webview2\` and no `WebView2-NOTICE.txt`.
 - W5. PartCraft's status bar does not say single-threaded (COOP/COEP under WebView2).
 - W6. File types: double-click a `.dwg` (only if nothing else had `.dwg`), a `.ccsheets` and a `.modelcraft`: Studio
   opens each in the right app; `.pdf` is only under Open with.
-- W7. Uninstall: the whole install folder is gone, `webview2\` included (nothing left in `%LOCALAPPDATA%\CadCraft Studio`).
-- W8. On (a) only: after uninstalling, still no "Microsoft Edge WebView2 Runtime" in Settings › Apps (we never installed one).
+- W7. Uninstall: the whole install folder is gone (nothing left in `%LOCALAPPDATA%\CadCraft Studio`). The WebView2 runtime
+  stays: it is Microsoft's and other programs use it.
+- W8. Update from 0.13: "Check for updates" in an installed 0.13 brings 0.14; after it the install folder's old
+  `webview2\` is gone and Studio draws with the system's runtime.
+- W9. The portable zip, on (a) BEFORE any installer has put WebView2 there: unpack and start it. One message says it needs
+  the Microsoft Edge WebView2 Runtime; OK opens Microsoft's download in the browser, Cancel just closes; no blank window
+  either way. Run Microsoft's file, start the zip's program again: the hub draws. The zip has no `webview2\` folder.
+- W10. On (b): the portable zip starts straight away, no message.
 
 Before uninstalling (W7), also:
 

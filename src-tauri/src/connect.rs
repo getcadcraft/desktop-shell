@@ -40,6 +40,8 @@ pub struct Env {
     pub home: String,
     pub appdata: String,
     pub xdg: String,
+    /// FX.850: settings folders of a packaged (MSIX) Claude Desktop on this computer, best first (`packaged_claude`; Windows only).
+    pub packaged: Vec<String>,
 }
 
 pub fn env_now() -> Env {
@@ -47,7 +49,41 @@ pub fn env_now() -> Env {
     let os = if cfg!(target_os = "windows") { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
     let appdata = std::env::var("APPDATA").unwrap_or_else(|_| format!("{home}\\AppData\\Roaming"));
     let xdg = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{home}/.config"));
-    Env { os, home, appdata, xdg }
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_else(|_| format!("{home}\\AppData\\Local"));
+    let packaged = if os == "win32" { packaged_claude(Path::new(&local), Path::new(&appdata)) } else { Vec::new() };
+    Env { os, home, appdata, xdg, packaged }
+}
+
+/// A packaged app's family name as Windows writes it: `Claude_<publisher id>`, in any case.
+fn claude_family(name: &str) -> bool {
+    name.len() <= 80 && name.to_ascii_lowercase().strip_prefix("claude_").is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
+fn families(dir: &Path) -> Vec<PathBuf> {
+    let Ok(read) = std::fs::read_dir(dir) else { return Vec::new() };
+    let mut out: Vec<PathBuf> = read.filter_map(|e| e.ok()).filter(|e| e.file_name().to_str().is_some_and(claude_family) && e.path().is_dir()).map(|e| e.path()).collect();
+    out.sort();
+    out
+}
+
+/// FX.850: where a packaged Claude Desktop keeps its settings, best first. `<LocalAppData>\Claude-Data\<family>` is where the reported
+/// installation reads them. With no such folder and no ordinary `<AppData>\Claude`, the folder Windows gives a packaged app in place of
+/// AppData (`Packages\<family>\LocalCache\Roaming\Claude`). With an ordinary one and no Claude-Data, nothing: the usual place stands.
+pub fn packaged_claude(local: &Path, appdata: &Path) -> Vec<String> {
+    let mut dirs = families(&local.join("Claude-Data"));
+    if dirs.is_empty() && !appdata.join("Claude").is_dir() {
+        dirs = families(&local.join("Packages")).into_iter().map(|p| p.join("LocalCache").join("Roaming").join("Claude")).collect();
+    }
+    dirs.into_iter().map(|p| p.to_string_lossy().into_owned()).collect()
+}
+
+/// Every settings folder of one TABLE row on this computer: the usual one, and for Claude Desktop the packaged ones.
+fn dirs_of(row: &(&str, &str, &str, &str, &str), e: &Env) -> Vec<String> {
+    let mut out = vec![dir_of(row, e)];
+    if row.0 == "claude-desktop" {
+        out.extend(e.packaged.iter().cloned());
+    }
+    out
 }
 
 fn resolve(tpl: &str, e: &Env) -> String {
@@ -67,15 +103,17 @@ fn sep(e: &Env) -> &'static str {
 pub fn allowed_file(path: &str, e: &Env) -> bool {
     let alts = ALT_FILES.iter().filter_map(|(id, f)| TABLE.iter().find(|r| r.0 == *id).map(|r| (r, *f)));
     TABLE.iter().map(|r| (r, r.4)).chain(alts).any(|(row, name)| {
-        let file = format!("{}{}{}", dir_of(row, e), sep(e), name);
-        path == file
-            || path == format!("{file}.cadcraft-tmp")
-            || path.strip_prefix(&format!("{file}.cadcraft-backup-")).is_some_and(|d| !d.is_empty() && d.len() <= 14 && d.bytes().all(|b| b.is_ascii_digit()))
+        dirs_of(row, e).iter().any(|dir| {
+            let file = format!("{dir}{}{name}", sep(e));
+            path == file
+                || path == format!("{file}.cadcraft-tmp")
+                || path.strip_prefix(&format!("{file}.cadcraft-backup-")).is_some_and(|d| !d.is_empty() && d.len() <= 14 && d.bytes().all(|b| b.is_ascii_digit()))
+        })
     })
 }
 
 pub fn allowed_dir(path: &str, e: &Env) -> bool {
-    TABLE.iter().any(|row| dir_of(row, e) == path)
+    TABLE.iter().any(|row| dirs_of(row, e).iter().any(|d| d == path))
 }
 
 /// FX.835, the hub-less add line (a one-app shell such as SuperCad Studio has no hub): the fixed `claude mcp add` words, then `--root`, then ONE folder.
@@ -124,7 +162,23 @@ fn check_file(path: &str) -> Result<(), String> {
 pub fn cc_connect_env<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, crate::windows::Suite>) -> Result<Value, String> {
     guard(&window, &suite)?;
     let e = env_now();
-    Ok(json!({ "platform": e.os, "home": e.home, "appdata": e.appdata, "xdgConfig": e.xdg }))
+    let file = crate::control::connect_file().map(|p| {
+        let real = real_path(&p);
+        json!({ "path": real, "exists": p.is_file() })
+    });
+    Ok(json!({ "platform": e.os, "home": e.home, "appdata": e.appdata, "xdgConfig": e.xdg, "packagedClaude": e.packaged, "connectFile": file }))
+}
+
+/// FX.850: where a file really is. A packaged (MSIX) Studio writes "AppData" into its own private folder, and other programs need that
+/// path; Windows gives it for an opened file or folder. A file not written yet takes its folder's; with neither, the path as it is.
+pub fn real_path(p: &Path) -> String {
+    let real = std::fs::canonicalize(p).ok().or_else(|| Some(std::fs::canonicalize(p.parent()?).ok()?.join(p.file_name()?)));
+    let s = real.unwrap_or_else(|| p.to_path_buf()).to_string_lossy().into_owned();
+    // canonicalize on Windows answers in the \\?\ form, which Node and other programs need not take
+    match s.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => s.strip_prefix(r"\\?\").map(str::to_string).unwrap_or(s),
+    }
 }
 
 #[tauri::command]
@@ -262,8 +316,48 @@ pub async fn cc_connect_run<R: Runtime>(window: WebviewWindow<R>, suite: State<'
 mod tests {
     use super::*;
 
-    fn lin() -> Env { Env { os: "linux", home: "/home/me".into(), appdata: "/home/me/AppData/Roaming".into(), xdg: "/home/me/.config".into() } }
-    fn win() -> Env { Env { os: "win32", home: "C:\\Users\\me".into(), appdata: "C:\\Users\\me\\AppData\\Roaming".into(), xdg: "C:\\Users\\me\\.config".into() } }
+    fn lin() -> Env { Env { os: "linux", home: "/home/me".into(), appdata: "/home/me/AppData/Roaming".into(), xdg: "/home/me/.config".into(), packaged: vec![] } }
+    fn win() -> Env { Env { os: "win32", home: "C:\\Users\\me".into(), appdata: "C:\\Users\\me\\AppData\\Roaming".into(), xdg: "C:\\Users\\me\\.config".into(), packaged: vec![] } }
+
+    // FX.850
+    #[test]
+    fn a_packaged_claude_desktop_is_found_and_only_its_settings_file_is_allowed() {
+        let root = std::env::temp_dir().join(format!("cc-packaged-{}", std::process::id()));
+        let (local, roaming) = (root.join("Local"), root.join("Roaming"));
+        std::fs::create_dir_all(local.join("Packages").join("Claude_pzs8sxrjxfjjc")).unwrap();
+        std::fs::create_dir_all(&roaming).unwrap();
+        // installed, nothing written yet and no ordinary folder: the packaged app's own AppData
+        let found = packaged_claude(&local, &roaming);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].contains("LocalCache"), "{found:?}");
+        // an ordinary %APPDATA%\Claude and no Claude-Data: the usual place stands
+        std::fs::create_dir_all(roaming.join("Claude")).unwrap();
+        assert!(packaged_claude(&local, &roaming).is_empty());
+        // Claude-Data\<family> wins; other folders there do not count
+        for d in ["claude_pzs8sxrjxfjjc", "claude_", "other_abc"] {
+            std::fs::create_dir_all(local.join("Claude-Data").join(d)).unwrap();
+        }
+        let found = packaged_claude(&local, &roaming);
+        assert_eq!(found, vec![local.join("Claude-Data").join("claude_pzs8sxrjxfjjc").to_string_lossy().into_owned()]);
+        let _ = std::fs::remove_dir_all(&root);
+
+        let mut e = win();
+        let dir = "C:\\Users\\me\\AppData\\Local\\Claude-Data\\claude_pzs8sxrjxfjjc";
+        let file = format!("{dir}\\claude_desktop_config.json");
+        assert!(!allowed_file(&file, &e), "not found on this computer: not allowed");
+        e.packaged = vec![dir.into()];
+        assert!(allowed_file(&file, &e) && allowed_dir(dir, &e));
+        assert!(allowed_file(&format!("{file}.cadcraft-tmp"), &e));
+        assert!(!allowed_file(&format!("{dir}\\other.json"), &e) && !allowed_file(&format!("{dir}\\mcp.json"), &e));
+        assert!(allowed_file("C:\\Users\\me\\AppData\\Roaming\\Claude\\claude_desktop_config.json", &e), "the usual place stays");
+    }
+
+    #[test]
+    fn the_real_path_of_a_file_not_there_yet_is_its_folder_and_name() {
+        let dir = std::env::temp_dir();
+        let p = dir.join("cc-not-written-yet.json");
+        assert!(real_path(&p).ends_with("cc-not-written-yet.json") && !real_path(&p).starts_with(r"\\?\"));
+    }
 
     #[test]
     fn only_the_known_settings_files() {

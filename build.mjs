@@ -29,18 +29,16 @@
 //   --allow-gate build even when the license/secrets gate fails (spikes only; the result must never ship)
 //   --store      a store package (S.3): shell.json account:false (no sign-in until decision 11), never an update feed
 //                (the store updates it), out/<Name>-<release>-store-setup.exe. Give it the store edition with --edition.
-//   --webview2-fixed <dir>   carry Microsoft's WebView2 Fixed Version runtime in the install (Windows, cross-built only):
-//                <dir> = the extracted cab (Microsoft.WebView2.FixedVersionRuntime.<v>.x64). The installer never asks for
-//                WebView2 and the app never uses the system's; ~250 MB more per app, and the runtime does NOT update
-//                itself — rebuild with a newer runtime for Chromium security fixes; the updater (below) brings that new
-//                installer to installed copies (0.7: Tauri's v2 updater artifacts keep the fixed runtime — only the old
-//                v1 updater forced the download bootstrapper). Refused when the runtime is older than the newest Edge Stable
-//                release of its major (webview2.mjs, SD.2); the routine for a Chromium security release is in RUNTIME.md.
+//   (WebView2, 0.14, owner 2026-12-06) no Windows package carries Microsoft's WebView2 runtime any more (it was ~300 MB of every
+//                setup.exe and zip). The installer uses the system's Evergreen runtime and, when that is missing, runs Microsoft's
+//                bootstrapper silently (RUNTIME.md). The portable zip says "needs WebView2" (README.txt, the download page) and the
+//                program shows one message with the download link when it is missing (runtime_check.rs). `--webview2-fixed <dir>`
+//                and `--webview2-unchecked` from older run sheets are accepted and ignored, with a note.
 //   --strict-hosts  (NET.3) shell.json carries a Content-Security-Policy connect-src from hosts.json: pages reach only the listed hosts
-//   --portable   (0.7 D7.53) also the portable Windows zip: the program, app/, shell.json with "portable": true, the fixed
-//                WebView2 runtime, the notices; unpack anywhere and run. Its data (settings, recovery copies, recent files,
+//   --portable   (0.7 D7.53) also the portable Windows zip: the program, app/, shell.json with "portable": true, the notices;
+//                unpack anywhere and run (needs the system's WebView2 since 0.14). Its data (settings, recovery copies, recent files,
 //                window places) stays in data/ beside the program. With a feed it only TELLS about a newer version (edition
-//                portable: "download it"), never replaces itself. Needs --webview2-fixed, not --store.
+//                portable: "download it"), never replaces itself. Not with --store.
 //                → out/<Name>-<version>-portable.zip
 //   --msix       (0.7) Studio as an MSIX too: with --store the Microsoft Store package (Partner Center's identity MSIX_*, the
 //                Store signs it, updates from the Store); without, the website's package (identity MSIX_WEB_*, signed by us with
@@ -49,7 +47,6 @@
 //   --update-test   a TEST build for the updater on a test machine: CC_UPDATE_ENDPOINT may be http://127.0.0.1:<port>/… (the
 //                plugin's insecure-transport switch is set in this build only), shell.json updates.test, outputs in
 //                out/update-test/ (never where Downloads looks). Never publish one.
-//   --webview2-unchecked   build even when Microsoft's release list can't be reached (offline); never publish that build
 //   --version x.y.z   installer version + file name instead of the release's (e.g. 0.4.1 = the 0.4 apps, new installer)
 //   --no-live    leave Studio Live out of the shell (cargo --no-default-features), e.g. for 0.4.1
 //   --with-engines blender[,cantera]   (0.8 RE.3 / RE.4) opt in to outside-program engines: their cargo features, and their scripts from ./engines/<id>/
@@ -72,7 +69,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { checkRuntime, fetchFeed, runtimeVersion } from './webview2.mjs';
 import { planEngines } from './engines-build.mjs';
 import { addEntry as feedEntry } from './updater-feed.mjs';
 import { pack as msixPack, unpackCheck as msixUnpackCheck } from './msix/pack.mjs';
@@ -102,7 +98,7 @@ const STORE = flag('--store');
 // --msix (0.7): after the Windows store build, also the folder MakeAppx packs into Studio's .msix (msix/PACK.md). Needs --store.
 const MSIX = flag('--msix');
 const WV2_FIXED = opt('--webview2-fixed', null);
-if (MSIX && WV2_FIXED) { console.error('--msix: without --webview2-fixed (a package uses the system\'s WebView2); build the installer separately'); process.exit(1); }
+if (WV2_FIXED || flag('--webview2-unchecked')) console.log('== note: --webview2-fixed / --webview2-unchecked are ignored since 0.14: no Windows package carries the WebView2 runtime (RUNTIME.md)');
 const UPDATE_TEST = flag('--update-test');
 if (UPDATE_TEST && (STORE || !process.env.CC_UPDATE_PUBKEY)) { console.error('--update-test: not with --store, and with CC_UPDATE_PUBKEY (a test feed needs the key)'); process.exit(1); }
 if (!UPDATE_TEST && /^http:/.test(process.env.CC_UPDATE_ENDPOINT || '')) { console.error('CC_UPDATE_ENDPOINT is http: only an --update-test build may use one'); process.exit(1); }
@@ -119,8 +115,7 @@ const STRICT_HOSTS = flag('--strict-hosts');
 // 0.9: 1.5 GB suite + 0.7 GB WebView2). Windows installer only; the portable zip still takes the plain folder.
 const PACKED_APP = flag('--packed-app');
 if (PACKED_APP && (TARGET !== 'windows' || UPDATE_TEST)) { console.error('--packed-app: Windows installers only, not with --update-test'); process.exit(1); }
-if (PORTABLE && (!WV2_FIXED || STORE || MSIX || TARGET !== 'windows')) { console.error('--portable: Windows, with --webview2-fixed (the zip carries the runtime), not with --store / --msix'); process.exit(1); }
-const WV2_UNCHECKED = flag('--webview2-unchecked');
+if (PORTABLE && (STORE || MSIX || TARGET !== 'windows')) { console.error('--portable: Windows, not with --store / --msix'); process.exit(1); }
 const VERSION = opt('--version', null);
 // --no-live: build the shell without Studio Live (cargo --no-default-features): 0.4.x point releases.
 const NO_LIVE = flag('--no-live');
@@ -141,35 +136,10 @@ if (SIDELOAD && (TARGET !== 'android' || RELEASE)) { console.error('--apk: --tar
 const ABI = opt('--abi', null);
 const featureArgs = NO_LIVE || ENGINE_PLAN.features.length ? ['--', ...(NO_LIVE ? ['--no-default-features'] : []), ...(ENGINE_PLAN.features.length ? ['--features', ENGINE_PLAN.features.join(',')] : [])] : [];
 if (VERSION && !/^\d+\.\d+\.\d+$/.test(VERSION)) { console.error('--version takes x.y.z'); process.exit(1); }
-if (WV2_FIXED) {
-  const msedge = path.join(path.resolve(WV2_FIXED), 'msedgewebview2.exe');
-  if (!fs.existsSync(msedge)) { console.error(`--webview2-fixed: no msedgewebview2.exe in ${WV2_FIXED}`); process.exit(1); }
-  // On Windows the Tauri CLI adds the runtime folder to the resources itself, from a path relative to src-tauri; here we
-  // add it (Linux cross-build, where the CLI does not). Wiring the Windows path is left until CI needs it.
-  if (process.platform === 'win32' || TARGET !== 'windows') { console.error('--webview2-fixed: Windows installers cross-built on Linux only'); process.exit(1); }
-  // SD.2: never ship a runtime older than the newest of its major (webview2.mjs). The folder must be named as Microsoft's
-  // cab is (…FixedVersionRuntime.<v>.x64), so the version is known. No network → refuse, unless --webview2-unchecked.
-  const wv = runtimeVersion(WV2_FIXED);
-  if (!wv) { console.error(`--webview2-fixed: no version in the folder name ${WV2_FIXED} (keep Microsoft's name: …FixedVersionRuntime.<v>.x64)`); process.exit(1); }
-  let feed = null;
-  try { feed = await fetchFeed(); } catch (e) {
-    if (!WV2_UNCHECKED) { console.error(`--webview2-fixed: cannot check ${wv} against Microsoft's release list (${e.message}); --webview2-unchecked builds anyway`); process.exit(1); }
-    console.warn(`!! WebView2 ${wv} NOT checked against Microsoft's release list (${e.message}): do not publish this build unchecked`);
-  }
-  if (feed) {
-    const verdict = checkRuntime(wv, feed);
-    if (!verdict.ok) { console.error(`--webview2-fixed: ${verdict.message}`); process.exit(1); }
-    console.log(`== ${verdict.message}`);
-  }
-}
-// Where the runtime lands, beside the executable; Tauri sets WEBVIEW2_BROWSER_EXECUTABLE_FOLDER to <exe dir>/<this>.
-// tauri-build also wants the same path to exist relative to src-tauri, so it is a symlink there (git-ignored).
+// The folder an install of 0.13 or older kept its own WebView2 runtime in (removed on update, below).
 const WV2_DIR = 'webview2';
-if (WV2_FIXED) {
-  const link = path.join(HERE, 'src-tauri', WV2_DIR);
-  fs.rmSync(link, { force: true });
-  fs.symlinkSync(path.resolve(WV2_FIXED), link);
-}
+// Before 0.14 the installer carried the runtime through a symlink here; a stale one must not reach tauri-build.
+fs.rmSync(path.join(HERE, 'src-tauri', WV2_DIR), { force: true });
 const slugs = argv.includes('all') ? ALL : argv;
 if (slugs.includes('studio') && (slugs.length !== 1 || !EDITION)) { console.error('studio builds alone, from --edition <suite>'); process.exit(1); }
 if (!slugs.length || slugs.some((s) => !ALL.includes(s) && s !== 'studio')) {
@@ -357,6 +327,10 @@ function hooks(slug, name, exe, apps = [], packed = false) {
   // SD.8 (Studio): the separate 0.4 apps it replaces are removed first (after one question), before POSTINSTALL claims types.
   if (apps.length) L.push(...replaceHooks(apps.map((a) => a.name)));
   L.push('!macro NSIS_HOOK_POSTINSTALL');
+  // 0.14: an update over 0.13 or older leaves that install's own WebView2 runtime behind (about 700 MB on disk): the new program
+  // uses the system's, so the old folder and its notice go. Nothing to do on a first install.
+  L.push(`  RMDir /r "$INSTDIR\\${WV2_DIR}"`);
+  L.push('  Delete "$INSTDIR\\WebView2-NOTICE.txt"');
   if (packed) {
     // --packed-app: app.zip (the whole app folder) is the one resource; unpack it beside the program. The path goes in through an
     // environment variable so a quote in the install path cannot break the command. A failed unpack stops the install.
@@ -424,14 +398,6 @@ function hooks(slug, name, exe, apps = [], packed = false) {
     for (const a of apps) L.push(`  CreateShortCut "$SMPROGRAMS\\${name}\\${a.name}.lnk" "$INSTDIR\\${exe}.exe" "--app=${a.slug}" "$INSTDIR\\appicons\\${a.slug}.ico" 0`);
   }
   L.push(`  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'`);
-  if (WV2_FIXED) {
-    // Microsoft (WebView2 distribution, Fixed Version): on Windows 10, runtime 120+ in an unpackaged app needs these two
-    // grants on its folder, or the web view's sandboxed processes can't read it.
-    L.push(`  nsExec::Exec 'icacls "$INSTDIR\\${WV2_DIR}" /grant *S-1-15-2-2:(OI)(CI)(RX)'`);
-    L.push('  Pop $R0');
-    L.push(`  nsExec::Exec 'icacls "$INSTDIR\\${WV2_DIR}" /grant *S-1-15-2-1:(OI)(CI)(RX)'`);
-    L.push('  Pop $R0');
-  }
   L.push('!macroend');
   L.push('!macro NSIS_HOOK_PREUNINSTALL');
   if (packed) L.push('  RMDir /r "$INSTDIR\\app"');   // unpacked at install, so not in the uninstaller's file list
@@ -471,7 +437,7 @@ function hooks(slug, name, exe, apps = [], packed = false) {
 /** D7.53: the portable zip next to the installer (portable/layout.mjs): the folder, its check, then `zip`. */
 function portableZip({ slug, name, exe, fileVersion, version, release, stage, exePath, updates }) {
   const out = OUT;
-  const dir = portableFolder({ out, name, version: fileVersion, exe, updates, from: { exePath, stage, wv2: path.resolve(WV2_FIXED), shellDir: HERE } });
+  const dir = portableFolder({ out, name, version: fileVersion, exe, updates, from: { exePath, stage, shellDir: HERE } });
   const problems = portableCheck(dir, { exe });
   if (problems.length) throw new Error(`the portable folder is wrong:\n  - ${problems.join('\n  - ')}`);
   const zip = path.join(out, `${name}-${fileVersion}-portable.zip`);
@@ -769,16 +735,6 @@ for (const slug of slugs) {
       if (uc.status !== 0) console.log('   !! the unpack step was NOT run on Windows here: run win-unpack-check.sh on a Windows PC before this installer is staged');
     }
   }
-  if (WV2_FIXED) {
-    const wv = path.basename(path.resolve(WV2_FIXED)).match(/(\d+\.\d+\.\d+\.\d+)/)?.[1] || 'unknown version';
-    fs.writeFileSync(path.join(stage, 'WebView2-NOTICE.txt'), [
-      `The ${WV2_DIR} folder is the Microsoft Edge WebView2 Runtime, Fixed Version ${wv}: Microsoft's software, shipped`,
-      `unchanged so ${name} draws its window without a separate WebView2 install. It is not covered by ${name}'s`,
-      'Apache-2.0 license; Microsoft\'s terms apply. It is made possible by Chromium and other open source software:',
-      `run ${WV2_DIR}\\show_third_party_software_licenses.bat for its credits. It does not update itself; a newer`,
-      `${name} installer brings a newer runtime.`, '',
-    ].join('\r\n'));
-  }
   const rel2 = (p) => path.relative(path.join(HERE, 'src-tauri'), p);
   const config = {
     productName: name,
@@ -796,13 +752,13 @@ for (const slug of slugs) {
         [rel2(path.join(HERE, 'LICENSE'))]: 'LICENSE',
         ...ENGINE_PLAN.resources,   // 0.8 RE.3 / RE.4: only with --with-engines
         ...(suiteApps.length ? { [rel2(path.join(stage, 'appicons')) + '/']: 'appicons/' } : {}),
-        ...(WV2_FIXED ? {
-          [`${WV2_DIR}/`]: `${WV2_DIR}/`,
-          [rel2(path.join(stage, 'WebView2-NOTICE.txt'))]: 'WebView2-NOTICE.txt',
-        } : {}),
       },
       windows: {
-        ...(WV2_FIXED ? { webviewInstallMode: { type: 'fixedRuntime', path: `${WV2_DIR}/` } } : {}),
+        // 0.14: the Evergreen bootstrapper, inside the installer (about 2 MB). Tauri's NSIS template reads the runtime's registry
+        // entry and skips this when WebView2 is there (every Windows 11, nearly every Windows 10); when it is missing it runs
+        // `MicrosoftEdgeWebview2Setup.exe /silent /install`, waits, and goes on. No window and no message box of its own: one
+        // status line in the install's progress list ("Installing WebView2..."). Needs the internet only in that missing case.
+        webviewInstallMode: { type: 'embedBootstrapper', silent: true },
         // A test build carries no install hooks: no file types claimed, no 0.4 apps removed, no Start menu tiles per app.
         nsis: { installMode: 'currentUser', ...(UPDATE_TEST ? {} : { installerHooks: rel2(path.join(stage, 'hooks.nsh')) }) },
         ...(process.env.CC_SIGN_COMMAND ? { signCommand: process.env.CC_SIGN_COMMAND } : {}),
