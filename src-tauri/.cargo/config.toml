@@ -1,0 +1,20 @@
+# Android: link the Rust library with 16 KB pages (Google Play requires it for 64-bit libraries from
+# Android 15 devices on; 0.14.0's first bundle was refused with LOAD alignment 0x1000). NDK 27 still
+# links with 4 KB pages by default, so the flag is given here for every Android target we build.
+#
+# Why here and not in build.mjs: `cargo tauri android build` SETS CARGO_TARGET_<TRIPLE>_RUSTFLAGS itself
+# (-landroid -llog -lOpenSLES) and overwrites any value build.mjs would pass in that variable; cargo merges
+# that variable with this file's list, so both reach rustc. Tauri runs cargo from src-tauri/, so this
+# file is always found. build.mjs checks the result in every APK and AAB (android/check-16k.mjs).
+[target.aarch64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.x86_64-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+# 32-bit ABIs are exempt from Play's rule; aligned too so every library in the package is the same.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]
+
+[target.i686-linux-android]
+rustflags = ["-C", "link-arg=-Wl,-z,max-page-size=16384"]

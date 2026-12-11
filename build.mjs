@@ -25,6 +25,10 @@
 //   --asset-pack android --release: the suite as an install-time asset pack (module gen/android/suite) instead of the base
 //                module's assets: Google Play refuses a base module over 500 MB (decimal) download (PLAY-AAB-DESIGN.md
 //                stage 2). Play installs the pack with the app; the shell reads it as before. Never for the website APK.
+//   --version-code N   android: Play's versionCode instead of Tauri's x*1000000+y*1000+z (a rebuild of one version: 0.14.0 → 14001)
+//   (16 KB pages, owner 2026-12-11) every Android build links the Rust library with 16 KB pages (src-tauri/.cargo/config.toml) and
+//                checks each APK/AAB after packaging (android/check-16k.mjs): a 64-bit .so LOAD-aligned below 0x4000, or an APK that
+//                fails `zipalign -c -P 16 4`, fails the build. Play's "Proceed anyway" is never used: rebuild instead.
 //   --abi        android: the Rust targets, comma-separated (default aarch64,x86_64; --release aarch64,armv7,x86_64)
 //   --allow-gate build even when the license/secrets gate fails (spikes only; the result must never ship)
 //   --store      a store package (S.3): shell.json account:false (no sign-in until decision 11), never an update feed
@@ -77,6 +81,7 @@ import { buildFolder as portableFolder, checkFolder as portableCheck } from './p
 import { buildLayout as msixLayout, checkLayout as msixCheck, identityFrom as msixIdentity } from './msix/layout.mjs';
 import { shellJson } from './shell-json.mjs';
 import { strictHeaders } from './hosts.mjs';
+import { check16k } from './android/check-16k.mjs';
 
 const HERE = path.dirname(new URL(import.meta.url).pathname);
 // The site's folder, only needed to pack an edition (no --edition). No default: the site is not part of this repo.
@@ -134,6 +139,10 @@ const SIDELOAD = flag('--apk');
 if (ASSET_PACK && !(TARGET === 'android' && RELEASE)) { console.error('--asset-pack: --target android --release only (asset packs exist only in a Play bundle)'); process.exit(1); }
 if (SIDELOAD && (TARGET !== 'android' || RELEASE)) { console.error('--apk: --target android, without --release (that is the store AAB)'); process.exit(1); }
 const ABI = opt('--abi', null);
+// --version-code N (android): Play's versionCode instead of Tauri's (major*1000000 + minor*1000 + patch, 0.14.0 = 14000). A rebuild
+// of the same version for Play needs a higher one (owner 2026-12-11: 0.14.0 rebuilt with 16 KB pages = 14001); versionName stays x.y.z.
+const VERSION_CODE = opt('--version-code', null);
+if (VERSION_CODE && (TARGET !== 'android' || !/^[1-9]\d{0,9}$/.test(VERSION_CODE))) { console.error('--version-code: --target android, a positive whole number'); process.exit(1); }
 const featureArgs = NO_LIVE || ENGINE_PLAN.features.length ? ['--', ...(NO_LIVE ? ['--no-default-features'] : []), ...(ENGINE_PLAN.features.length ? ['--features', ENGINE_PLAN.features.join(',')] : [])] : [];
 if (VERSION && !/^\d+\.\d+\.\d+$/.test(VERSION)) { console.error('--version takes x.y.z'); process.exit(1); }
 // The folder an install of 0.13 or older kept its own WebView2 runtime in (removed on update, below).
@@ -616,7 +625,7 @@ function buildMobile({ slug, ed, rel, name, release, version, fileVersion, stage
   if (fs.existsSync(res)) fs.cpSync(res, path.join(gen, 'app/src/main/res'), { recursive: true });
 
   const cfgFile = path.join(stage, 'tauri.override.json');
-  fs.writeFileSync(cfgFile, JSON.stringify({ version }, null, 2));
+  fs.writeFileSync(cfgFile, JSON.stringify({ version, ...(VERSION_CODE ? { bundle: { android: { versionCode: Number(VERSION_CODE) } } } : {}) }, null, 2));
   // The owner's upload key (release only), for the Gradle signing config; removed again whatever happens.
   const keyFile = path.join(gen, 'keystore.properties');
   const k = process.env;
@@ -650,6 +659,15 @@ function buildMobile({ slug, ed, rel, name, release, version, fileVersion, stage
   const file = RELEASE ? `${base}${signed ? '' : '-unsigned'}.aab` : SIDELOAD ? `${base}.apk` : `${base}-android-test.apk`;
   const dest = path.join(OUT, file);
   fs.copyFileSync(built, dest);
+  // Google Play's 16 KB page rule (owner 2026-12-11): every 64-bit library LOAD-aligned to 0x4000+, an APK's libraries zip-aligned
+  // (src-tauri/.cargo/config.toml links them so). A miss fails the build and the file is renamed so nothing uploads or publishes it.
+  const pages = check16k(dest);
+  for (const l of pages.lines) console.log('   ' + l);
+  if (!pages.ok) {
+    fs.renameSync(dest, `${dest}.rejected-16k`);
+    throw new Error(`${file}: not 16 KB page aligned (Google Play refuses it; never "Proceed anyway"): see the FAIL lines above; kept as ${file}.rejected-16k`);
+  }
+  console.log(`   ✓ 16 KB pages: every 64-bit library LOAD-aligned to 0x4000 or more${SIDELOAD || !RELEASE ? ', zip alignment checked' : ''}`);
   console.log(`   → ${path.relative(HERE, dest)} (${(fs.statSync(dest).size / 1048576).toFixed(1)} MB)${RELEASE && !signed ? ' — unsigned: Google Play needs the owner\'s upload key (CC_ANDROID_KEYSTORE…)' : ''}`);
 }
 
