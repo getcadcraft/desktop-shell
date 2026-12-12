@@ -3,21 +3,19 @@
 **Since 0.14 (owner 2026-12-06) the Windows installer carries no WebView2 runtime.** It was about 300 MB of every
 `setup.exe`. The installer now does what Microsoft describes for the Evergreen runtime:
 
-1. It reads the runtime's registry entry (`…\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`, `pv`, machine and user).
-2. Present (every Windows 11, nearly every Windows 10) → nothing to do, the install goes on.
-3. Missing → it runs Microsoft's bootstrapper, which sits inside the installer (about 2 MB):
-   `MicrosoftEdgeWebview2Setup.exe /silent /install`. The bootstrapper downloads the right runtime, so **this one case needs the
-   internet during the install**.
-4. It waits for the bootstrapper to end and reads its result; a failure stops the install with the reason in the progress list.
-5. The install goes on.
+1. The install's own step (POSTINSTALL hook in `build.mjs`, `webview2Hook()`) looks for the runtime in the machine and the
+   user registry (`…\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}`, `pv`), in the 64-bit and the 32-bit view, and for
+   `Microsoft\EdgeWebView\Application` under Program Files.
+2. Found (every Windows 11, nearly every Windows 10) -> one status line "already installed", the install goes on.
+3. Missing -> it downloads Microsoft's small setup (`https://go.microsoft.com/fwlink/p/?LinkId=2124703`, with Windows' own
+   `curl.exe`) and runs `MicrosoftEdgeWebview2Setup.exe /silent /install`. **This one case needs the internet during the install.**
+4. It looks again. Whatever the result, **the install is never stopped over WebView2** (fixed 2026-12-12: a tester with the
+   runtime already installed got Microsoft's "installation failed, already installed" window and an aborted step, because
+   Tauri's own check misses a runtime registered another way). If it is still missing, the program says so at start
+   (`runtime_check.rs`).
 
-Nothing is shown about it except **one status line in the install's progress list** ("Installing WebView2..."): no window
-of Microsoft's, no message box. "Silent" only means the bootstrapper shows no wizard; Windows' own security rules and an
-organization's restrictions still apply, and where those block it the install stops at step 4.
-
-How it is built: `build.mjs` sets `bundle.windows.webviewInstallMode = { type: 'embedBootstrapper', silent: true }`; the
-steps above are Tauri's NSIS template (`Section WebView2`). The build fetches the bootstrapper from Microsoft, so the build
-machine needs the network. The Evergreen runtime **updates itself** (Microsoft's updater), so Chromium security fixes reach
+How it is built: `build.mjs` sets `bundle.windows.webviewInstallMode = { type: 'skip' }` (Tauri's own step is off) and the steps above are our hook; nothing is
+fetched at build time, the installer carries no bootstrapper. The Evergreen runtime **updates itself** (Microsoft's updater), so Chromium security fixes reach
 installed copies without a new Studio installer: the routine below is no longer needed for the installer.
 
 **The portable zip carries no runtime either** (owner 2026-12-06: "say WebView2 required and a link to it on the page ...

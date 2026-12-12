@@ -86,7 +86,7 @@ e = ''; try { identityFrom({ MSIX_IDENTITY_NAME: 'A.B' }); } catch (x) { e = x.m
 // A layout from a stand-in program and edition (Pillow draws the tiles).
 const stage = path.join(tmp, 'stage'); fs.mkdirSync(path.join(stage, 'app'), { recursive: true });
 fs.writeFileSync(path.join(stage, 'app', 'index.html'), '<p>x</p>');
-fs.writeFileSync(path.join(stage, 'shell.json'), JSON.stringify({ app: 'studio', name: 'CadCraft Studio', version: '0.7', account: false, store: true, suite: true }));
+fs.writeFileSync(path.join(stage, 'shell.json'), JSON.stringify({ app: 'studio', name: 'CadCraft Studio', version: '0.7', store: true, suite: true }));
 const exePath = path.join(tmp, 'CadCraft Studio.exe'); fs.writeFileSync(exePath, 'MZ');
 const png = path.join(tmp, 'icon.png');
 spawnSync('python3', ['-I', '-c', 'from PIL import Image; Image.new("RGBA", (512, 512), (200, 30, 30, 255)).save(__import__("sys").argv[1])', png]);
@@ -114,10 +114,14 @@ fs.writeFileSync(path.join(wl, 'shell.json'), JSON.stringify({ ...webShell, upda
 ok(checkLayout(wl, 'web').some((p) => /msix-web/.test(p)), 'a website package without its edition is caught');
 fs.writeFileSync(path.join(wl, 'shell.json'), JSON.stringify(webShell));
 const storeLay = buildLayout({ out: tmp, name: 'CadCraft Studio', version: '0.7.0', exe: 'CadCraft Studio.exe', exePath, stage, apps: [], fileTypes, shellDir: tmp, iconFor: () => png, identity: identityFrom({}), kind: 'store' });
-fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', account: false, store: true, updates: { edition: 'msix-store' } }));
+fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', suite: true, store: true, updates: { edition: 'msix-store' } }));
 ok(checkLayout(storeLay, 'store').length === 0, 'the Store package may say its edition (msix-store, no endpoint)');
-fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', account: false, store: true, updates: { edition: 'msix-store', endpoint: 'https://x' } }));
+fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', suite: true, store: true, updates: { edition: 'msix-store', endpoint: 'https://x' } }));
 ok(checkLayout(storeLay, 'store').some((p) => /Store updates a package/.test(p)), 'but never with an endpoint: the Store updates it');
+fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'studio', suite: true, account: false, store: true, updates: { edition: 'msix-store' } }));
+ok(checkLayout(storeLay, 'store').some((p) => /Studio has sign-in/.test(p)), 'Studio\'s Store package with sign-in switched off is refused (owner 2026-12-11)');
+fs.writeFileSync(path.join(storeLay, 'shell.json'), JSON.stringify({ app: 'modelcraft', store: true, updates: { edition: 'msix-store' } }));
+ok(checkLayout(storeLay, 'store').some((p) => /single app/.test(p)), 'a single app\'s Store package keeps no sign-in');
 
 // Packing on Linux (msix/pack.mjs): OPC names, a block map with every 64 KiB block, deflate per block, read back whole.
 ok(partName('CadCraft Studio.exe') === 'CadCraft%20Studio.exe' && partName('app/a b/ü.js') === 'app/a%20b/%C3%BC.js' && partName('Assets\\x.png') === 'Assets/x.png', 'part names are percent-encoded with / separators');

@@ -18,7 +18,7 @@
 //                CC_ANDROID_KEY_ALIAS, CC_ANDROID_KEY_PASSWORD — unset = unsigned; needs ANDROID_HOME, the NDK, Java 17)
 //                | ios (Studio only, TB.3 + 0.6 IPH.1: iPad and iPhone in one app, on a Mac with Xcode — see IPAD.md;
 //                --sim = a simulator build, no device or team needed; --sim-device "<name>" picks the one the run line boots)
-//   --release    android/ios: the store build (no sign-in until decision 11, shell.json store:true) instead of a test build
+//   --release    android/ios: the store build (shell.json store:true; sign-in is ON, owner 2026-12-11) instead of a test build
 //   --apk        android: the website's APK (owner, 2026-10-15: published on /download for sideloading) — a release APK with
 //                sign-in like the desktop download, signed with CC_ANDROID_KEYSTORE… (refused without it: an APK signed
 //                with another key could never be updated in place) → out/<Name>-<release>.apk
@@ -31,7 +31,7 @@
 //                fails `zipalign -c -P 16 4`, fails the build. Play's "Proceed anyway" is never used: rebuild instead.
 //   --abi        android: the Rust targets, comma-separated (default aarch64,x86_64; --release aarch64,armv7,x86_64)
 //   --allow-gate build even when the license/secrets gate fails (spikes only; the result must never ship)
-//   --store      a store package (S.3): shell.json account:false (no sign-in until decision 11), never an update feed
+//   --store      a store package (S.3): shell.json store:true, never an update feed. Sign-in is ON (owner 2026-12-11; it was off until decision 11)
 //                (the store updates it), out/<Name>-<release>-store-setup.exe. Give it the store edition with --edition.
 //   (WebView2, 0.14, owner 2026-12-06) no Windows package carries Microsoft's WebView2 runtime any more (it was ~300 MB of every
 //                setup.exe and zip). The installer uses the system's Evergreen runtime and, when that is missing, runs Microsoft's
@@ -326,6 +326,56 @@ function unportableNames(dir) {
   return bad;
 }
 
+/** NSIS lines (inside NSIS_HOOK_POSTINSTALL): is the Evergreen WebView2 runtime there? If not, fetch Microsoft's small setup and
+ *  run it. Looks in the machine and user registry, in the 64-bit and the 32-bit view, and for the runtime's program on disk, so a
+ *  runtime registered any usual way counts. Every failure is a status line, never an Abort. */
+function webview2Hook() {
+  const G = '{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  const K = `SOFTWARE\\Microsoft\\EdgeUpdate\\Clients\\${G}`;
+  const L = [];
+  // $R8 = 1 when the runtime is found. Registers are saved and restored around the block.
+  const probe = (tag) => [
+    '  StrCpy $R8 0',
+    ...['64', '32'].flatMap((v) => [`  SetRegView ${v}`, ...['HKLM', 'HKCU'].flatMap((h, i) => [
+      `  ReadRegStr $R9 ${h} "${K}" "pv"`,
+      `  StrCmp $R9 "" wv2_${tag}_${v}_${i}`,
+      `  StrCmp $R9 "0.0.0.0" wv2_${tag}_${v}_${i}`,
+      '  StrCpy $R8 1',
+      `  wv2_${tag}_${v}_${i}:`,
+    ])]),
+    '  SetRegView 32',
+    '  ${If} $R8 = 0',
+    '    ${If} ${FileExists} "$PROGRAMFILES32\\Microsoft\\EdgeWebView\\Application\\*.*"',
+    '      StrCpy $R8 1',
+    '    ${ElseIf} ${FileExists} "$PROGRAMFILES64\\Microsoft\\EdgeWebView\\Application\\*.*"',
+    '      StrCpy $R8 1',
+    '    ${EndIf}',
+    '  ${EndIf}',
+  ];
+  L.push('  Push $R8', '  Push $R9', '  Push $1');
+  L.push(...probe('a'));
+  L.push('  ${If} $R8 = 0',
+    '    DetailPrint "Installing the Microsoft Edge WebView2 Runtime..."',
+    '    Delete "$TEMP\\MicrosoftEdgeWebview2Setup.exe"',
+    '    nsExec::ExecToLog \'"$SYSDIR\\curl.exe" -L -s -f -o "$TEMP\\MicrosoftEdgeWebview2Setup.exe" "https://go.microsoft.com/fwlink/p/?LinkId=2124703"\'',
+    '    Pop $1',
+    '    ${If} $1 = 0',
+    '      ExecWait \'"$TEMP\\MicrosoftEdgeWebview2Setup.exe" /silent /install\' $1',
+    '    ${EndIf}',
+    '    Delete "$TEMP\\MicrosoftEdgeWebview2Setup.exe"');
+  L.push(...probe('b').map((s) => '  ' + s));
+  L.push('    ${If} $R8 = 1',
+    '      DetailPrint "WebView2 Runtime: ready."',
+    '    ${Else}',
+    '      DetailPrint "WebView2 Runtime could not be installed here. CadCraft Studio will say what to install when it starts."',
+    '    ${EndIf}',
+    '  ${Else}',
+    '    DetailPrint "WebView2 Runtime: already installed."',
+    '  ${EndIf}',
+    '  Pop $1', '  Pop $R9', '  Pop $R8');
+  return L;
+}
+
 function hooks(slug, name, exe, apps = [], packed = false) {
   const f = APPS[slug].files;
   const types = APPS._types;
@@ -336,6 +386,7 @@ function hooks(slug, name, exe, apps = [], packed = false) {
   // SD.8 (Studio): the separate 0.4 apps it replaces are removed first (after one question), before POSTINSTALL claims types.
   if (apps.length) L.push(...replaceHooks(apps.map((a) => a.name)));
   L.push('!macro NSIS_HOOK_POSTINSTALL');
+  L.push(...webview2Hook());
   // 0.14: an update over 0.13 or older leaves that install's own WebView2 runtime behind (about 700 MB on disk): the new program
   // uses the system's, so the old folder and its notice go. Nothing to do on a first install.
   L.push(`  RMDir /r "$INSTDIR\\${WV2_DIR}"`);
@@ -485,7 +536,7 @@ function buildIos({ slug, ed, name, release, version, fileVersion, stage, tauriD
   const isolate = manifests.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).isolate).find(Boolean);
   const headers = { ...(isolate ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': isolate } : {}), ...(STRICT_HOSTS ? strictHeaders(slug) : {}) };
   fs.writeFileSync(path.join(stage, 'shell.json'), JSON.stringify({ app: slug, name, version: release, headers, suite: true,
-    ...(RELEASE ? { store: true, account: false } : {}) }, null, 2));
+    ...(RELEASE ? { store: true } : {}) }, null, 2));
   const rel2 = (p) => path.relative(tauriDir, p);
   const cfgFile = path.join(stage, 'tauri.override.json');
   fs.writeFileSync(cfgFile, JSON.stringify({ version, bundle: { resources: {
@@ -594,7 +645,7 @@ function buildMobile({ slug, ed, rel, name, release, version, fileVersion, stage
   const gradleApp = fs.readFileSync(path.join(gen, 'app/build.gradle.kts'), 'utf8');
   if (!gradleApp.includes(`org.rustls:rustls-platform-verifier:${want}`)) throw new Error(`gen/android/app/build.gradle.kts must name rustls-platform-verifier ${want}`);
 
-  // The suite and its shell.json as assets; a store build has no sign-in until decision 11 (as the desktop's --store).
+  // The suite and its shell.json as assets; a store build signs in like every other build (owner 2026-12-11).
   const assets = path.join(gen, 'app/src/main/assets');
   fs.rmSync(path.join(assets, 'app'), { recursive: true, force: true });
   fs.mkdirSync(assets, { recursive: true });
@@ -613,7 +664,7 @@ function buildMobile({ slug, ed, rel, name, release, version, fileVersion, stage
   const isolate = manifests.map((f) => JSON.parse(fs.readFileSync(f, 'utf8')).isolate).find(Boolean);
   const headers = { ...(isolate ? { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': isolate } : {}), ...(STRICT_HOSTS ? strictHeaders(slug) : {}) };
   fs.writeFileSync(path.join(assets, 'shell.json'), JSON.stringify({ app: slug, name, version: release, headers, suite: true,
-    ...(RELEASE ? { store: true, account: false } : {}) }, null, 2));
+    ...(RELEASE ? { store: true } : {}) }, null, 2));
   fs.copyFileSync(THIRD_PARTY, path.join(assets, 'THIRD_PARTY.md'));
   fs.copyFileSync(path.join(HERE, 'LICENSE'), path.join(assets, 'LICENSE'));
 
@@ -722,7 +773,8 @@ for (const slug of slugs) {
     edition: TARGET === 'macos' ? 'dmg' : 'installer',
     ...(UPDATE_TEST ? { test: true } : {}),
   } : STORE && MSIX ? { edition: 'msix-store' } : undefined;
-  const account = STORE ? false : undefined;
+  // Owner 2026-12-11: Studio's store builds sign in. The eight single apps' store builds stay without (their listings say "No account, no sign-in").
+  const account = STORE && !suite ? false : undefined;
   fs.writeFileSync(path.join(stage, 'shell.json'), JSON.stringify({ app: slug, name, version: release, headers, updates, account, suite: suite || undefined, store: STORE || undefined }, null, 2));
   run(PYTHON, [path.join(HERE, 'make-icon.py'), slug, path.join(stage, 'icon.png')]);
   run('cargo', ['tauri', 'icon', path.join(stage, 'icon.png'), '-o', path.join(stage, 'icons')], { cwd: path.join(HERE, 'src-tauri'), env: cargoEnv, stdio: 'ignore' });
@@ -772,11 +824,14 @@ for (const slug of slugs) {
         ...(suiteApps.length ? { [rel2(path.join(stage, 'appicons')) + '/']: 'appicons/' } : {}),
       },
       windows: {
-        // 0.14: the Evergreen bootstrapper, inside the installer (about 2 MB). Tauri's NSIS template reads the runtime's registry
-        // entry and skips this when WebView2 is there (every Windows 11, nearly every Windows 10); when it is missing it runs
-        // `MicrosoftEdgeWebview2Setup.exe /silent /install`, waits, and goes on. No window and no message box of its own: one
-        // status line in the install's progress list ("Installing WebView2..."). Needs the internet only in that missing case.
-        webviewInstallMode: { type: 'embedBootstrapper', silent: true },
+        // 0.14 carried Microsoft's Evergreen bootstrapper inside the installer and let Tauri's NSIS step run it.
+        // 2026-12-12 (a tester: 0.14's installer offered Microsoft's setup although WebView2 was installed, and Microsoft's window
+        // said "installation failed: already installed"): Tauri's own check reads one machine key and one user key, misses a runtime
+        // registered another way, then aborts the install when the bootstrapper refuses. So Tauri's step is off ('skip') and the
+        // POSTINSTALL hook (hooks(), below) does the check in every registry view and on disk, downloads the bootstrapper only when
+        // the runtime is truly missing, and NEVER stops the install over it: the program's own start-up check (runtime_check.rs)
+        // names the missing runtime if it is still not there.
+        webviewInstallMode: { type: 'skip' },
         // A test build carries no install hooks: no file types claimed, no 0.4 apps removed, no Start menu tiles per app.
         nsis: { installMode: 'currentUser', ...(UPDATE_TEST ? {} : { installerHooks: rel2(path.join(stage, 'hooks.nsh')) }) },
         ...(process.env.CC_SIGN_COMMAND ? { signCommand: process.env.CC_SIGN_COMMAND } : {}),

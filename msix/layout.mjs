@@ -72,7 +72,7 @@ canvas.save(dst)
 }
 
 /** Every file the manifest names exists, and shell.json fits the package's kind. → problems[]
- *  store: a store build (no sign-in until decision 11, store: true) whose updates entry, if any, is the msix-store edition with
+ *  store: a store build (store: true; sign-in on since 2026-12-11) whose updates entry, if any, is the msix-store edition with
  *         no endpoint — the Store updates it (Studio asks StoreContext; the Tauri updater never runs inside a package).
  *  web:   the website's package: sign-in as the installer, updates entry msix-web (App Installer updates it). */
 export function checkLayout(dir, kind = 'store') {
@@ -90,7 +90,8 @@ export function checkLayout(dir, kind = 'store') {
     const u = sj.updates;
     if (kind === 'store') {
       if (u && (u.edition !== 'msix-store' || u.endpoint)) problems.push('shell.json: the Store package has an update feed: the Store updates a package (edition msix-store, no endpoint)');
-      if (sj.account !== false) problems.push('shell.json: account is not false (store builds have no sign-in until decision 11)');
+      if (sj.suite && sj.account === false) problems.push('shell.json: Studio has sign-in since 2026-12-11, account must not be false');
+      if (!sj.suite && sj.account !== false) problems.push('shell.json: a single app\'s store build has no sign-in (account false)');
       if (sj.store !== true) problems.push('shell.json: not a store build (build with --store)');
     } else {
       if (!u || u.edition !== 'msix-web') problems.push('shell.json: the website package needs updates.edition msix-web');
