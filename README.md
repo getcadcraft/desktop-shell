@@ -25,6 +25,10 @@ desktop-shell/
     src/popup_places.rs 0.10 UI.4: torn-off windows remembered per monitor (key = app + the title the page gives the window),
                         put back on the next start if a connected screen still shows the place, closed with their app window
                         and offered back (cadcraftDesktop.popups.restore); std-only core, tested alone with rustc --test
+    src/secret_store.rs FX.1210: where the sign-in token, the person's AI key and a machine key live. Linux: the Secret Service, then the
+                        kernel key store ("this session only", the window says so), never a file; reads look in both, delete clears both; the
+                        cause of a refusal (no keyring service / locked / Flatpak without the permission) picks the sign-in window's words
+                        (desktop.reason.keystore_*). Other systems keep their one store. Tested alone: rustc --test --cfg standalone
     src/startlog.rs     the start-up log (0.9 FX.29; 0.10 PERF.18: first page request, a line per app window, the two page stages,
                         summary() with the budget, text() for About's Copy / Save; 0.11: Studio's hub marks its stages, Settings shows the total)
     src/sync_badge.rs   0.11 SCF.9: the sync state outside the page (cadcraftDesktop.sync.state from the main window): dock label

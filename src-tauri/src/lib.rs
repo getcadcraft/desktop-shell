@@ -20,6 +20,8 @@ mod control;
 // Studio with no display on a Linux machine (0.13): `cadcraft-studio --headless`, a private Xvfb, its own data folder, the assistant server on from the start (headless.rs).
 #[cfg(desktop)]
 mod headless;
+// FX.1210: the one place that knows where secrets live (Secret Service, then the kernel key store on Linux); account.rs, ask_keys.rs, machines.rs.
+mod secret_store;
 // Bring your own key (0.8 AC.11) and "Send to a machine" (0.8 EG.40): the web view can set/ask/forget a key, never read it back.
 #[cfg(desktop)]
 mod ask_keys;
@@ -1180,11 +1182,17 @@ fn account_window(app: &AppHandle) -> Result<(), String> {
         .initialization_script(BRIDGE)
         .inner_size(460.0, 520.0)
         .resizable(false)
+        .focused(true)
         .center();
     if let Some(main) = app.get_webview_window("main") {
         b = b.parent(&main).map_err(|e| e.to_string())?;
     }
-    b.build().map(|_| ()).map_err(|e| e.to_string())
+    let w = b.build().map_err(|e| e.to_string())?;
+    // FX.1291 (s-2888, Mac): the window was built from a command thread and opened behind Studio until the person minimized and restored it.
+    // Show it and take focus once it exists, so macOS puts it in front. A failure here changes nothing: the window is open either way.
+    let _ = w.show();
+    let _ = w.set_focus();
+    Ok(())
 }
 #[cfg(mobile)]
 fn account_window(_app: &AppHandle) -> Result<(), String> {

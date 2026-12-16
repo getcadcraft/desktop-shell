@@ -722,6 +722,8 @@ pub struct SlicerSettings {
     pub infill: u32,
     pub speed: f64,
     pub supports: bool,
+    /// Tree supports instead of the slicer's usual ones (only with `supports`).
+    pub support_tree: bool,
     pub skirt: bool,
     pub material: String,
     pub start: String,
@@ -732,7 +734,7 @@ pub struct SlicerSettings {
 
 impl SlicerSettings {
     pub fn parse(pairs: &[(&str, &str)]) -> Result<SlicerSettings, String> {
-        let mut s = SlicerSettings { bed: [220.0, 220.0, 250.0], nozzle: 0.4, filament: 1.75, nozzle_temp: 205, bed_temp: 60, fan: 100, retract: 0.8, layer: 0.2, walls: 2, top: 4, bottom: 3, infill: 15, speed: 50.0, supports: false, skirt: true, material: "pla".into(), start: String::new(), end: String::new(), target: String::new() };
+        let mut s = SlicerSettings { bed: [220.0, 220.0, 250.0], nozzle: 0.4, filament: 1.75, nozzle_temp: 205, bed_temp: 60, fan: 100, retract: 0.8, layer: 0.2, walls: 2, top: 4, bottom: 3, infill: 15, speed: 50.0, supports: false, support_tree: false, skirt: true, material: "pla".into(), start: String::new(), end: String::new(), target: String::new() };
         let num = |k: &str, v: &str, lo: f64, hi: f64| -> Result<f64, String> {
             let n: f64 = v.parse().map_err(|_| bad("invalid", &format!("{k} is not a number")))?;
             if !n.is_finite() || n < lo || n > hi { Err(bad("invalid", &format!("{k} must be {lo} to {hi}"))) } else { Ok(n) }
@@ -762,6 +764,7 @@ impl SlicerSettings {
                 "infill" => s.infill = whole(k, v, 0.0, 100.0)?,
                 "speed" => s.speed = num(k, v, 5.0, 300.0)?,
                 "supports" => s.supports = yes(k, v)?,
+                "support_tree" => s.support_tree = yes(k, v)?,
                 "skirt" => s.skirt = yes(k, v)?,
                 "material" => s.material = match *v { "pla" | "petg" | "abs" | "tpu" => v.to_string(), _ => return Err(bad("invalid", "unknown material")) },
                 "start" => s.start = text(k, v)?,
@@ -792,6 +795,7 @@ pub fn slicer_job(id: &str, s: &SlicerSettings, stl: &str) -> Result<(Vec<(Strin
                 format!("max_fan_speed = {}", s.fan), format!("min_fan_speed = {}", s.fan), format!("retract_length = {}", s.retract), format!("perimeter_speed = {}", s.speed),
                 format!("infill_speed = {}", s.speed), "use_relative_e_distances = 1".into(), "layer_gcode = G92 E0".into(), format!("start_gcode = {}", gcode_for_ini(&s.start)), format!("end_gcode = {}", gcode_for_ini(&s.end)),
             ].join("\n") + "\n";
+            let ini = if s.supports && s.support_tree { ini + "support_material_style = organic\n" } else { ini };
             Ok((vec![("cc-print.ini".into(), ini)], args(&["--export-gcode", "--dont-arrange", "--load", "cc-print.ini", "--output", "out/plate.gcode", stl]), "out/plate.gcode".into()))
         }
         "orcaslicer" => {
@@ -799,6 +803,7 @@ pub fn slicer_job(id: &str, s: &SlicerSettings, stl: &str) -> Result<(Vec<(Strin
             let area = format!("[\"0x0\",\"{x}x0\",\"{x}x{y}\",\"0x{y}\"]", x = s.bed[0], y = s.bed[1]);
             let machine = format!("{{\"type\":\"machine\",\"from\":\"system\",\"name\":\"cc-machine\",\"printer_settings_id\":\"cc-machine\",\"gcode_flavor\":\"marlin\",\"nozzle_diameter\":[\"{}\"],\"printable_area\":{area},\"printable_height\":\"{}\",\"layer_change_gcode\":\"G92 E0\",\"use_relative_e_distances\":\"1\",\"machine_start_gcode\":{},\"machine_end_gcode\":{},\"retraction_length\":[\"{}\"],\"extruder_colour\":[\"#808080\"],\"default_print_profile\":\"cc-process\",\"default_filament_profile\":[\"cc-filament\"]}}", s.nozzle, s.bed[2], json_text(&s.start), json_text(&s.end), s.retract);
             let process = format!("{{\"type\":\"process\",\"from\":\"system\",\"name\":\"cc-process\",\"print_settings_id\":\"cc-process\",\"layer_height\":\"{}\",\"initial_layer_print_height\":\"{first}\",\"wall_loops\":\"{}\",\"top_shell_layers\":\"{}\",\"bottom_shell_layers\":\"{}\",\"sparse_infill_density\":\"{}%\",\"enable_support\":\"{}\",\"skirt_loops\":\"{}\",\"outer_wall_speed\":\"{}\",\"inner_wall_speed\":\"{}\",\"sparse_infill_speed\":\"{}\",\"compatible_printers\":[\"cc-machine\"]}}", s.layer, s.walls, s.top, s.bottom, s.infill, s.supports as u8, s.skirt as u8, s.speed * 0.6, s.speed, s.speed);
+            let process = if s.supports && s.support_tree { process.replacen('{', "{\"support_type\":\"tree(auto)\",", 1) } else { process };
             let kind = s.material.to_uppercase();
             let filament = format!("{{\"type\":\"filament\",\"from\":\"system\",\"name\":\"cc-filament\",\"filament_settings_id\":[\"cc-filament\"],\"filament_type\":[\"{kind}\"],\"filament_diameter\":[\"{}\"],\"nozzle_temperature\":[\"{t}\"],\"nozzle_temperature_initial_layer\":[\"{t}\"],\"hot_plate_temp\":[\"{b}\"],\"hot_plate_temp_initial_layer\":[\"{b}\"],\"fan_max_speed\":[\"{f}\"],\"fan_min_speed\":[\"{f}\"],\"compatible_printers\":[\"cc-machine\"]}}", s.filament, t = s.nozzle_temp, b = s.bed_temp, f = s.fan);
             Ok((vec![("cc-machine.json".into(), machine), ("cc-process.json".into(), process), ("cc-filament.json".into(), filament)],
@@ -894,10 +899,12 @@ pub fn bambu_job(s: &SlicerSettings, stl: &str, profiles: &Path) -> Result<(Vec<
     let filament = format!("Generic {} @BBL P2S", s.material.to_uppercase());
     let q = |v: String| format!("\"{v}\"");
     let machine = preset_text(flat_preset(&profiles.join("machine"), "Bambu Lab P2S 0.4 nozzle")?, &[]);
-    let process = preset_text(flat_preset(&profiles.join("process"), process)?, &[
+    let mut over = vec![
         ("wall_loops", q(s.walls.to_string())), ("top_shell_layers", q(s.top.to_string())), ("bottom_shell_layers", q(s.bottom.to_string())),
         ("sparse_infill_density", q(format!("{}%", s.infill))), ("enable_support", q((s.supports as u8).to_string())), ("skirt_loops", q((s.skirt as u8).to_string())),
-    ]);
+    ];
+    if s.supports && s.support_tree { over.push(("support_type", q("tree(auto)".into()))); }
+    let process = preset_text(flat_preset(&profiles.join("process"), process)?, &over);
     let filament = preset_text(flat_preset(&profiles.join("filament"), &filament)?, &[]);
     Ok((vec![("cc-machine.json".into(), machine), ("cc-process.json".into(), process), ("cc-filament.json".into(), filament)],
         ["--load-settings", "cc-machine.json;cc-process.json", "--load-filaments", "cc-filament.json", "--slice", "0", "--arrange", "0", "--orient", "0", "--outputdir", "out", "--export-3mf", "plate.gcode.3mf", stl].iter().map(|x| x.to_string()).collect(),
@@ -2035,6 +2042,9 @@ mod tests {
         assert!(args.contains(&"--slice".to_string()) && args.contains(&"--outputdir".to_string()));
         assert_eq!(result, "out/plate_1.gcode");
         assert!(slicer_job("calc", &s, "plate.stl").is_err());
+        let t = SlicerSettings::parse(&[("supports", "true"), ("support_tree", "true")]).unwrap();
+        assert!(slicer_job("prusaslicer", &t, "plate.stl").unwrap().0[0].1.contains("support_material_style = organic"));
+        assert!(slicer_job("orcaslicer", &t, "plate.stl").unwrap().0[1].1.contains("\"support_type\":\"tree(auto)\""));
         assert!(engine("prusaslicer").is_some() && engine("orcaslicer").is_some());
     }
 

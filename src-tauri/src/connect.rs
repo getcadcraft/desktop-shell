@@ -229,9 +229,47 @@ pub fn cc_connect_mkdirp<R: Runtime>(window: WebviewWindow<R>, suite: State<'_, 
     std::fs::create_dir_all(&path).map_err(|e| e.to_string())
 }
 
-fn find_program(name: &str) -> Option<PathBuf> {
+/// FX.1291: the folders a command-line AI program is usually installed in, searched after the process's own PATH. A Studio started from the Dock,
+/// Finder or a desktop launcher gets the system's short PATH (macOS: /usr/bin:/bin:/usr/sbin:/sbin), not the one Terminal builds from the shell's
+/// startup files, so `claude` (installed by its own installer into ~/.local/bin, by Homebrew into /opt/homebrew/bin, by npm, nvm, Volta or bun) was
+/// "not found" although `claude mcp add` worked in Terminal. Fixed list only; nothing is read from the person's shell files.
+fn extra_dirs(home: &str) -> Vec<PathBuf> {
+    if cfg!(windows) || home.is_empty() {
+        return Vec::new();
+    }
+    let h = Path::new(home);
+    let mut v: Vec<PathBuf> = vec![
+        h.join(".local/bin"), h.join(".claude/local"), h.join(".claude/bin"), h.join(".npm-global/bin"), h.join(".volta/bin"), h.join(".bun/bin"), h.join(".cargo/bin"),
+        PathBuf::from("/opt/homebrew/bin"), PathBuf::from("/usr/local/bin"), PathBuf::from("/opt/local/bin"), PathBuf::from("/home/linuxbrew/.linuxbrew/bin"),
+    ];
+    // nvm: every installed Node version's bin folder, newest name first
+    if let Ok(rd) = std::fs::read_dir(h.join(".nvm/versions/node")) {
+        let mut n: Vec<PathBuf> = rd.flatten().map(|e| e.path().join("bin")).collect();
+        n.sort();
+        n.reverse();
+        v.extend(n);
+    }
+    v
+}
+
+/// The process PATH, then `extra_dirs`.
+fn search_dirs() -> Vec<PathBuf> {
+    let mut v: Vec<PathBuf> = std::env::var_os("PATH").map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
+    for d in extra_dirs(&env_now().home) {
+        if !v.contains(&d) {
+            v.push(d);
+        }
+    }
+    v
+}
+
+fn find_in(name: &str, dirs: &[PathBuf]) -> Option<PathBuf> {
     let exts: Vec<String> = if cfg!(windows) { std::env::var("PATHEXT").unwrap_or(".EXE;.CMD;.BAT".into()).split(';').map(|s| s.to_string()).collect() } else { vec![String::new()] };
-    std::env::split_paths(&std::env::var_os("PATH")?).find_map(|dir| exts.iter().map(|x| dir.join(format!("{name}{x}"))).find(|p| p.is_file()))
+    dirs.iter().find_map(|dir| exts.iter().map(|x| dir.join(format!("{name}{x}"))).find(|p| p.is_file()))
+}
+
+fn find_program(name: &str) -> Option<PathBuf> {
+    find_in(name, &search_dirs())
 }
 
 #[tauri::command]
@@ -263,6 +301,16 @@ fn run_command(program: &Path, args: &[String]) -> std::process::Command {
         c.args(args);
         c
     };
+    // FX.1291: a program found in one of the extra folders may start others from its own folder (an npm-installed `claude` runs `node`): give the child the
+    // same folders the search used, the program's own first.
+    #[cfg(not(windows))]
+    if let Some(dir) = program.parent() {
+        let mut dirs = vec![dir.to_path_buf()];
+        dirs.extend(search_dirs());
+        if let Ok(p) = std::env::join_paths(dirs) {
+            c.env("PATH", p);
+        }
+    }
     c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::piped());
     c
 }
@@ -318,6 +366,31 @@ mod tests {
 
     fn lin() -> Env { Env { os: "linux", home: "/home/me".into(), appdata: "/home/me/AppData/Roaming".into(), xdg: "/home/me/.config".into(), packaged: vec![] } }
     fn win() -> Env { Env { os: "win32", home: "C:\\Users\\me".into(), appdata: "C:\\Users\\me\\AppData\\Roaming".into(), xdg: "C:\\Users\\me\\.config".into(), packaged: vec![] } }
+
+    // FX.1291: Claude Code installed where Terminal finds it but the Dock-launched app's short PATH does not
+    #[cfg(unix)]
+    #[test]
+    fn claude_is_found_in_the_usual_install_folders_without_the_shell_path() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = std::env::temp_dir().join(format!("cc-claude-home-{}", std::process::id()));
+        let bin = home.join(".local/bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let nv = home.join(".nvm/versions/node/v22.1.0/bin");
+        std::fs::create_dir_all(&nv).unwrap();
+        std::fs::write(nv.join("codex"), "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(nv.join("codex"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let empty = home.join("empty-system-path");
+        std::fs::create_dir_all(&empty).unwrap();
+        let short_path = vec![empty];
+        assert!(find_in("claude", &short_path).is_none(), "the short PATH alone does not have it");
+        std::fs::write(bin.join("claude"), "#!/bin/sh\n").unwrap();
+        let mut all = short_path.clone();
+        all.extend(extra_dirs(home.to_str().unwrap()));
+        assert_eq!(find_in("claude", &all), Some(bin.join("claude")), "~/.local/bin (the installer's folder)");
+        assert_eq!(find_in("codex", &all), Some(nv.join("codex")), "an nvm Node version's bin folder");
+        assert!(extra_dirs("").is_empty());
+        let _ = std::fs::remove_dir_all(&home);
+    }
 
     // FX.850
     #[test]

@@ -47,11 +47,12 @@ fn name_ok(name: &str) -> bool {
 }
 
 #[cfg(not(target_os = "android"))]
-fn entry(name: &str) -> Result<keyring::Entry, String> {
+fn entry(name: &str) -> Result<crate::secret_store::SecretStore, String> {
     if !name_ok(name) {
         return Err("bad key name".into());
     }
-    keyring::Entry::new(SERVICE, name).map_err(|e| format!("credential store: {e}"))
+    // FX.1210: the same places as Studio's sign-in (Secret Service, then the kernel key store on Linux); never a file.
+    Ok(crate::secret_store::SecretStore::new(SERVICE, name))
 }
 
 #[tauri::command]
@@ -67,7 +68,7 @@ pub fn cc_ask_key_set<R: Runtime>(window: WebviewWindow<R>, suite: tauri::State<
         if secret.len() < 8 || secret.len() > 400 || secret.chars().any(|c| c.is_control() || c.is_whitespace()) {
             return Err("that does not look like an API key".into());
         }
-        entry(&name)?.set_password(&secret).map_err(|e| format!("credential store: {e}"))
+        entry(&name)?.store(&secret).map(|_| ()).map_err(|f| format!("credential store: {}", f.detail))
     }
 }
 
@@ -83,7 +84,7 @@ pub fn cc_ask_key_has<R: Runtime>(window: WebviewWindow<R>, suite: tauri::State<
     }
     #[cfg(not(target_os = "android"))]
     {
-        entry(&name).ok().map(|e| e.get_password().is_ok()).unwrap_or(false)
+        entry(&name).ok().map(|e| e.get().is_some()).unwrap_or(false)
     }
 }
 
@@ -97,10 +98,7 @@ pub fn cc_ask_key_delete<R: Runtime>(window: WebviewWindow<R>, suite: tauri::Sta
     }
     #[cfg(not(target_os = "android"))]
     {
-        match entry(&name)?.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(e) => Err(format!("credential store: {e}")),
-        }
+        entry(&name)?.delete().into_result().map_err(|e| format!("credential store: {e}"))
     }
 }
 
@@ -133,7 +131,7 @@ pub fn cc_ask_call<R: Runtime>(window: WebviewWindow<R>, suite: tauri::State<'_,
         return fail("bad_request");
     }
     #[cfg(not(target_os = "android"))]
-    let key = entry(&key_name).ok().and_then(|e| e.get_password().ok());
+    let key = entry(&key_name).ok().and_then(|e| e.get());
     #[cfg(target_os = "android")]
     let key: Option<String> = { let _ = &key_name; None };
     let needs_key = !(provider == "compatible" && local);

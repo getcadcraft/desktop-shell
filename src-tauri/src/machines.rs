@@ -79,11 +79,12 @@ fn machine_id_ok(id: &str) -> bool {
     id.len() >= 3 && id.len() <= 41 && id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-') && !id.starts_with('-')
 }
 
-fn key_entry(id: &str) -> Result<keyring::Entry, String> {
+fn key_entry(id: &str) -> Result<crate::secret_store::SecretStore, String> {
     if !machine_id_ok(id) {
         return Err("bad machine id".into());
     }
-    keyring::Entry::new(SERVICE, id).map_err(|e| format!("credential store: {e}"))
+    // FX.1210: Secret Service, then the kernel key store on Linux (secret_store.rs); never a file.
+    Ok(crate::secret_store::SecretStore::new(SERVICE, id))
 }
 
 fn guard<R: Runtime>(w: &WebviewWindow<R>, suite: &crate::windows::Suite) -> Result<(), String> {
@@ -103,19 +104,19 @@ pub fn cc_machine_key_set<R: Runtime>(window: WebviewWindow<R>, suite: tauri::St
     if key.is_empty() || key.len() > 200 || !key.chars().all(|c| c.is_ascii_graphic()) {
         return Err("bad key".into());
     }
-    key_entry(&id)?.set_password(&key).map_err(|e| format!("credential store: {e}"))
+    key_entry(&id)?.store(&key).map(|_| ()).map_err(|f| format!("credential store: {}", f.detail))
 }
 
 #[tauri::command]
 pub fn cc_machine_key_has<R: Runtime>(window: WebviewWindow<R>, suite: tauri::State<'_, crate::windows::Suite>, id: String) -> Result<bool, String> {
     guard(&window, &suite)?;
-    Ok(key_entry(&id)?.get_password().is_ok())
+    Ok(key_entry(&id)?.get().is_some())
 }
 
 #[tauri::command]
 pub fn cc_machine_key_forget<R: Runtime>(window: WebviewWindow<R>, suite: tauri::State<'_, crate::windows::Suite>, id: String) -> Result<(), String> {
     guard(&window, &suite)?;
-    let _ = key_entry(&id)?.delete_credential();
+    let _ = key_entry(&id)?.delete();
     Ok(())
 }
 
@@ -167,9 +168,9 @@ pub fn cc_machine_request<R: Runtime>(window: WebviewWindow<R>, suite: tauri::St
             // 0.11 EG.40 (read against machines.js): the drivers put `X-Api-Key: {{key}}` on every OctoPrint / Moonraker / PrusaLink call,
             // and a Moonraker on a trusted network often has no key at all. No key stored = the header is left out; a machine that wants
             // one answers 401/403, which the page words as "the machine did not accept the key".
-            match key_entry(&machine)?.get_password() {
-                Ok(k) => k,
-                Err(_) => continue,
+            match key_entry(&machine)?.get() {
+                Some(k) => k,
+                None => continue,
             }
         } else {
             v.to_string()

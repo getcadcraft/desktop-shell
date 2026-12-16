@@ -4,6 +4,8 @@
   "@context": {
     "desktop.account.waiting.left": "How long the short code on screen still works; {n} is whole minutes.",
     "desktop.reason.offline_signout": "After Sign out when the website could not be reached: the sign-in was removed here, not on the website.",
+    "desktop.reason.keystore_flatpak": "Keep the command exactly as written (flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio); translate the sentences around it.",
+    "desktop.account.keystore.spent": "Shown under a keystore reason in the sign-in window; Try again is the button's name (desktop.account.try_again).",
     "desktop.carry.text": "Studio's first start: the separate 0.4 apps' settings, recent files and recovery copies are copied into Studio (SD.8)."
   },
   "desktop.account.title": "Sign in to getcadcraft.com",
@@ -33,6 +35,15 @@
   "desktop.reason.revoked": "This computer was signed out on getcadcraft.com. Sign in again to use your cloud drawings; nothing on this computer was lost.",
   "desktop.reason.offline_signout": "Signed out on this computer. The website could not be reached: the sign-in is also listed on getcadcraft.com/account/security, where you can remove it.",
   "desktop.reason.keystore": "This computer's credential store refused the sign-in.",
+  "desktop.reason.keystore_none": "No keyring service is running on this computer, so there is nowhere safe to keep your sign-in. Install one (on most Linux desktops the package is called gnome-keyring), restart your session, then try again.",
+  "desktop.reason.keystore_locked": "Your keyring is locked, or its unlock window was closed. Unlock it (it usually asks for your login password), then try again.",
+  "desktop.reason.keystore_flatpak": "This Flatpak is not allowed to reach your keyring. Run this once in a terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Make sure a keyring service such as GNOME Keyring is running, restart Studio, then try again.",
+  "desktop.reason.keystore_session": "Signed in for this session only: no keyring accepted the sign-in, so you will be asked to sign in again after you restart this computer.",
+  "desktop.account.try_again": "Try again",
+  "desktop.account.keystore.spent": "The code you just approved is used up and cannot be typed in again. Try again gives you a new one.",
+  "desktop.account.support.title": "Details for support",
+  "desktop.account.support.copy": "Copy details",
+  "desktop.account.support.copied": "Copied",
   "desktop.carry.title": "Setting up CadCraft Studio",
   "desktop.carry.text": "Bringing over your settings, recent files and recovery copies from the separate apps installed before."
 }

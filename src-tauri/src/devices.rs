@@ -658,8 +658,35 @@ pub mod native {
         Some(m)
     }
 
+    /// Run `f`, which talks to the computer's MIDI service, off the caller's thread; a panic in it becomes an error.
+    /// macOS: on ONE kept thread, after `midi_anchor`. CoreMIDI, like the HID manager (#2594), attaches the program's MIDI
+    /// client to the run loop of the thread that first made one, and until 0.14.2 that was a thread that ended after one list.
+    /// No crash was reported from it; this closes the same kind of gap before one is (FX.851 follow-up, 0.15).
+    #[cfg(target_os = "macos")]
+    fn midi_job<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        static MIDI: Keeper = Keeper::new("cc-midi-list");
+        MIDI.run(f)
+    }
+    #[cfg(windows)]
+    fn midi_job<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> Result<T, String> {
+        guarded("cc-midi-list", f)
+    }
+
+    /// macOS: the program's first MIDI client is made on the kept thread and never given back, so the run loop CoreMIDI
+    /// remembers is one that lives as long as Studio, whichever window lists or opens a MIDI input first. Once per run.
+    #[cfg(target_os = "macos")]
+    fn midi_anchor() {
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        ONCE.call_once(|| {
+            let _ = midi_job(|| { if let Some(m) = midi_in() { std::mem::forget(m); } });
+        });
+    }
+    #[cfg(windows)]
+    fn midi_anchor() {}
+
     pub fn midi_list() -> Vec<MidiRow> {
-        guarded("cc-midi-list", || {
+        midi_anchor();
+        midi_job(|| {
             let Some(m) = midi_in() else { return Vec::new() };
             m.ports().iter().map(|p| {
                 let name = m.port_name(p).unwrap_or_default();
@@ -669,6 +696,7 @@ pub mod native {
     }
 
     pub fn midi_start(id: &str, feed: Feed<MidiMsg>) -> Result<(), String> {
+        midi_anchor();
         let (id, (tx, rx)) = (id.to_string(), mpsc::channel::<Result<(), String>>());
         thread::Builder::new().name("cc-midi".into()).spawn(move || {
             let feed = Arc::new(feed);

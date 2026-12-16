@@ -20,7 +20,9 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("repeat") {
         for i in 1..=40 {
             std::thread::sleep(Duration::from_millis(150));
-            println!("list {i}: {} 3D mice", native::hid_list().len());
+            // 0.15: the MIDI inputs too, each list asked from a thread that ends at once (what an app window's request is)
+            let midi = std::thread::spawn(|| native::midi_list().len()).join().unwrap();
+            println!("list {i}: {} 3D mice, {midi} MIDI inputs", native::hid_list().len());
         }
         return;
     }

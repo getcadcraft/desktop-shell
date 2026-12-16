@@ -26,6 +26,8 @@
   button.primary { background: var(--action); border-color: var(--action); color: var(--on-action); }
   button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
   .note { border-left: 4px solid var(--action); padding: .5rem .75rem; }
+  details summary { cursor: pointer; color: var(--ink-2); font-size: .9rem; }
+  .detail { font: .85rem/1.4 ui-monospace, "Cascadia Mono", Consolas, monospace; overflow-wrap: anywhere; user-select: all; padding: .5rem 0; }
   [hidden] { display: none !important; }
   /* Phones (0.5 PH.4): one column, the code never past the edge (it shrinks with the screen), touch-sized buttons. */
   @media (max-width: 599px), (max-height: 520px) and (max-width: 1000px) {
@@ -43,7 +45,13 @@
     <h1 data-t="desktop.account.title"></h1>
     <p data-t="desktop.account.signed_out.text"></p>
     <p class="note" data-reason hidden></p>
-    <div class="row"><button class="primary" data-act="sign-in" data-t="desktop.account.get_code"></button><button data-act="close" data-t="desktop.account.not_now"></button></div>
+    <p class="muted" data-spent hidden data-t="desktop.account.keystore.spent"></p>
+    <details data-support hidden>
+      <summary data-t="desktop.account.support.title"></summary>
+      <p class="detail" data-detail></p>
+      <div class="row"><button data-act="copy" data-t="desktop.account.support.copy"></button></div>
+    </details>
+    <div class="row"><button class="primary" data-act="sign-in" data-sign-in data-t="desktop.account.get_code"></button><button data-act="close" data-t="desktop.account.not_now"></button></div>
   </section>
 
   <section data-view="waiting" hidden>
@@ -58,6 +66,7 @@
     <h1 data-t="desktop.account.signed_in.title"></h1>
     <p data-who></p>
     <p class="muted" data-t="desktop.account.signed_in.text"></p>
+    <p class="note" data-reason-in hidden></p>
     <div class="row"><button data-act="sign-out" data-t="desktop.account.sign_out"></button><button class="primary" data-act="close" data-t="desktop.account.done"></button></div>
   </section>
 </main>
@@ -66,16 +75,30 @@ window.ccShellI18n.ready.then(({ t }) => {
   const D = window.cadcraftDesktop;
   if (!D || !D.account) { document.body.textContent = t('desktop.account.only_desktop'); return; }
   // A reason the shell gives a code for is said in the person's language; anything else as the shell/website worded it.
-  const REASONS = ['throttled', 'expired', 'denied', 'revoked', 'offline_signout', 'keystore'];
+  // keystore_*: the computer's credential store (FX.1210), each with its own cause and next step; keystore_session is a note on a sign-in that worked.
+  const REASONS = ['throttled', 'expired', 'denied', 'revoked', 'offline_signout', 'keystore', 'keystore_none', 'keystore_locked', 'keystore_flatpak', 'keystore_session'];
   const said = (s) => (s.reason && REASONS.includes(s.reason) ? t('desktop.reason.' + s.reason) : s.message || '');
+  // The code was spent when the website handed the token over: only a NEW code can work, so the window offers "Try again" and shows no old code.
+  const storeFailed = (s) => s.state === 'signed_out' && typeof s.reason === 'string' && s.reason.startsWith('keystore');
   const $ = (s) => document.querySelector(s);
   let st = null, timer = 0;
   const render = (s) => {
     st = s;
     document.querySelectorAll('[data-view]').forEach((v) => { v.hidden = v.dataset.view !== s.state; });
     const r = $('[data-reason]');
-    r.textContent = said(s);
+    const failed = storeFailed(s);
+    const note = s.state === 'signed_in' ? '' : said(s);
+    r.textContent = note;
     r.hidden = !r.textContent;
+    const rin = $('[data-reason-in]');
+    rin.textContent = s.state === 'signed_in' && s.reason === 'keystore_session' ? said(s) : '';
+    rin.hidden = !rin.textContent;
+    $('[data-spent]').hidden = !failed;
+    // What the stores said, for a support message: never the sign-in itself.
+    $('[data-support]').hidden = !(failed && s.message);
+    $('[data-detail]').textContent = failed ? s.message || '' : '';
+    $('[data-sign-in]').textContent = failed ? t('desktop.account.try_again') : t('desktop.account.get_code');
+    $('[data-act="copy"]').textContent = t('desktop.account.support.copy');
     if (s.state === 'waiting') $('[data-code]').textContent = s.code || '';
     if (s.state === 'signed_in') {
       const u = s.user || {};
@@ -103,6 +126,13 @@ window.ccShellI18n.ready.then(({ t }) => {
       else if (act === 'cancel') render(await D.account.cancel());
       else if (act === 'sign-out') render(await D.account.signOut());
       else if (act === 'open') await D.account.openDevicePage();
+      else if (act === 'copy') {
+        const text = ($('[data-detail]').textContent || '').trim();
+        try { await navigator.clipboard.writeText(text); b.textContent = t('desktop.account.support.copied'); } catch {
+          const range = document.createRange(); range.selectNodeContents($('[data-detail]'));
+          const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range);   // no clipboard here: the text is selected, Ctrl+C does it
+        }
+      }
       else if (act === 'close') D.account.closeWindow();
     } catch (err) {
       render({ state: 'signed_out', message: err.message.replace(/^[a-z_]+: /, '') });

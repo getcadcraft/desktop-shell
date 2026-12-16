@@ -15,6 +15,10 @@ use tauri::ipc::{InvokeBody, Request, Response};
 use tauri::{AppHandle, Manager, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
+use crate::secret_store::{Failure, Saved};
+#[cfg(not(target_os = "android"))]
+use crate::secret_store::SecretStore;
+
 pub const SITE: &str = "https://getcadcraft.com";
 const KEY_USER: &str = "getcadcraft.com";
 
@@ -28,7 +32,8 @@ pub struct Status {
     pub code: Option<String>,
     pub verification_uri: Option<String>,
     pub expires_at: Option<u64>,
-    /// Why the last attempt or call ended: denied | expired | revoked | network | error
+    /// Why the last attempt or call ended: denied | expired | revoked | network | error | keystore_none | keystore_locked | keystore_flatpak | keystore
+    /// (signed out: the credential store refused the token, see secret_store.rs) | keystore_session (signed in, kept for this session only)
     pub reason: Option<String>,
     pub message: Option<String>,
 }
@@ -108,22 +113,21 @@ impl Account {
     }
 
     #[cfg(not(target_os = "android"))]
-    fn entry(&self) -> Option<keyring::Entry> {
-        keyring::Entry::new(&self.service, KEY_USER).ok()
+    fn secrets(&self) -> SecretStore {
+        SecretStore::new(&self.service, KEY_USER)
     }
     #[cfg(not(target_os = "android"))]
     fn token(&self) -> Option<String> {
-        self.entry()?.get_password().ok().filter(|t| t.starts_with("ccu_"))
+        self.secrets().get().filter(|t| t.starts_with("ccu_"))
     }
+    /// FX.1210: Secret Service first, then the kernel key store (Linux; the window says "this session only"); never a file.
     #[cfg(not(target_os = "android"))]
-    fn store(&self, token: &str) -> Result<(), String> {
-        self.entry().ok_or("no credential store")?.set_password(token).map_err(|e| format!("credential store: {e}"))
+    fn store(&self, token: &str) -> Result<Saved, Failure> {
+        self.secrets().store(token)
     }
     #[cfg(not(target_os = "android"))]
     fn forget(&self) {
-        if let Some(e) = self.entry() {
-            let _ = e.delete_credential();
-        }
+        let _ = self.secrets().delete();
     }
     // Android (TB.1): `keyring` builds there but has no store; the Keystore holds the key that seals the token (mobile.rs).
     #[cfg(target_os = "android")]
@@ -131,8 +135,10 @@ impl Account {
         crate::mobile::secret::get(&format!("{}:{KEY_USER}", self.service)).filter(|t| t.starts_with("ccu_"))
     }
     #[cfg(target_os = "android")]
-    fn store(&self, token: &str) -> Result<(), String> {
-        crate::mobile::secret::set(&format!("{}:{KEY_USER}", self.service), token).map_err(|e| format!("credential store: {e}"))
+    fn store(&self, token: &str) -> Result<Saved, Failure> {
+        crate::mobile::secret::set(&format!("{}:{KEY_USER}", self.service), token)
+            .map(|_| Saved { place: crate::secret_store::Place::Platform, session_only: false, first_refusal: None })
+            .map_err(|e| Failure { cause: crate::secret_store::Cause::Other, detail: e.to_string() })
     }
     #[cfg(target_os = "android")]
     fn forget(&self) {
@@ -255,13 +261,22 @@ fn poll<R: Runtime>(app: AppHandle<R>, gen: u64, device_code: String, mut interv
         }
         if st == 200 {
             let Some(token) = body["data"]["access_token"].as_str() else { return fail("error", "The website's answer had no token.") };
-            if let Err(e) = acct.store(token) {
-                // Never fall back to a file or the page's storage: no credential store = not signed in.
-                revoke(&acct.site, token);
-                return fail("keystore", &format!("This computer's credential store refused the sign-in ({e})."));
-            }
+            let saved = match acct.store(token) {
+                Ok(saved) => saved,
+                Err(f) => {
+                    // Never fall back to a file or the page's storage: no credential store = not signed in. The code is spent (the website
+                    // already handed the token over), so the window offers a NEW code, never the old one; `message` is the support line.
+                    revoke(&acct.site, token);
+                    return fail(f.cause.reason(), &format!("credential store: {}", f.detail));
+                }
+            };
             let user = me(&acct.site, token).ok();
-            return acct.set(&app, Status { state: "signed_in".into(), user, ..Default::default() });
+            // Kernel store only: signed in now, asked again after a restart. A note, not an error.
+            let (reason, message) = match &saved.first_refusal {
+                Some(why) if saved.session_only => (Some(crate::secret_store::REASON_SESSION_ONLY.to_string()), Some(format!("credential store: {why}"))),
+                _ => (None, None),
+            };
+            return acct.set(&app, Status { state: "signed_in".into(), user, reason, message, ..Default::default() });
         }
         match body["code"].as_str().unwrap_or("") {
             "authorization_pending" => {}
@@ -373,6 +388,8 @@ pub fn cloud_path_allowed(path: &str) -> bool {
         // 0.14 Lane L (Studio size): the language choice follows the account: the person's preferences document (sync-scope on the site,
         // ApiTokens SYNC_PATHS), which app-lang-boot.js reads and writes in every window (the write is a POST: this proxy has no PUT)
         || exact_or_query("/api/v1/prefs")
+        // FX.1291: the account's settings, palettes and sets (Settings > Global > Account sync) go through Studio's own sign-in too (sync-scope on the site, ApiTokens SYNC_PATHS)
+        || exact_or_query("/api/v1/sets")
         || addon_package_path(path))
         && !path.contains("..")
         && !path.contains('#')
@@ -482,12 +499,12 @@ mod tests {
             "/api/v1/live/check?app=cadcraft", "/api/v1/live/rooms", "/api/v1/live/end", "/api/v1/live/assertion",
             "/api/v1/connect/studio/session", "/api/v1/connect/studio/settings", "/api/v1/connect/studio/settings?x=1",
             "/api/v1/team/comments?drawing=x", "/api/v1/team/notifications", "/api/v1/team/model?project=x", "/api/v1/team/lines",
-            "/api/v1/account/addons", "/api/v1/account/addons?edition=desktop&app=cadcraft", "/api/v1/account/addons/merge", "/addons/package/own-ai-key/0.11.0", "/api/v1/prefs", "/api/v1/prefs?x=1"] {
+            "/api/v1/account/addons", "/api/v1/account/addons?edition=desktop&app=cadcraft", "/api/v1/account/addons/merge", "/addons/package/own-ai-key/0.11.0", "/api/v1/prefs", "/api/v1/prefs?x=1", "/api/v1/sets", "/api/v1/sets?action=keys&app=cadcraft"] {
             assert!(cloud_path_allowed(ok), "{ok}");
         }
         for no in ["/api/v1/men", "/api/v1/me/avatars", "/api/v1/live/relay/host", "/api/v1/live/rooms/../../admin",
             "/api/v1/library/items", "/api/v1/me/avatar%2f..", "/api/v1/connect/relay/verify", "/api/v1/connect/studio/", "/api/v1/connect/studio/other", "/oauth/token", "/api/v1/live/keys", "/api/v1/sync/x#y", "/api/v1/me/ x", "/api/v1/team/", "/api/v1/team/other", "/api/v1/team/comments/../x", "/api/v1/team/commentsx",
-            "/api/v1/account/addonsx", "/api/v1/account/addons/other", "/api/v1/account/database", "/api/v1/prefsx", "/api/v1/prefs/other", "/api/v1/prefs#x", "/api/v1/prefs/../me", "/addons/package/own-ai-key", "/addons/package/own-ai-key/0.11.0/x",
+            "/api/v1/account/addonsx", "/api/v1/account/addons/other", "/api/v1/account/database", "/api/v1/prefsx", "/api/v1/prefs/other", "/api/v1/prefs#x", "/api/v1/setsx", "/api/v1/sets/other", "/api/v1/sets/../me", "/api/v1/prefs/../me", "/addons/package/own-ai-key", "/addons/package/own-ai-key/0.11.0/x",
             "/addons/package/Own/0.11.0", "/addons/package/own-ai-key/v1.0.0", "/addons/package/../admin/0.11.0", "/addons/own-ai-key"] {
             assert!(!cloud_path_allowed(no), "{no}");
         }

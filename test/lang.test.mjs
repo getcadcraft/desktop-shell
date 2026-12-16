@@ -18,8 +18,14 @@ console.log('desktop shell language files');
 ok(L.en && L['es-MX'], 'en.json and es-MX.json');
 for (const [loc, o] of Object.entries(L)) ok(o['@locale'] === loc, `${loc}: @locale matches the file name`);
 ok(/borrador/.test(L['es-MX']['@name']) && /Not yet reviewed/.test(L['es-MX']['@note'] || ''), 'es-MX is marked as a draft (borrador, not reviewed)');
+// FX.1210 (2026-12-13): keys added in English that the next language round has not translated yet. A locale may lack these (the loader
+// falls back to English) and may not lack any other. EMPTY THIS LIST when the round has filled them: then parity is strict again.
+const PENDING_TRANSLATION = new Set(['desktop.reason.keystore_none', 'desktop.reason.keystore_locked', 'desktop.reason.keystore_flatpak', 'desktop.reason.keystore_session',
+  'desktop.account.try_again', 'desktop.account.keystore.spent', 'desktop.account.support.title', 'desktop.account.support.copy', 'desktop.account.support.copied']);
+ok([...PENDING_TRANSLATION].every((k) => k in L.en), 'every pending-translation key is in en.json');
 for (const loc of Object.keys(L).filter((l) => l !== 'en')) {
-  ok(JSON.stringify(keys(L[loc])) === JSON.stringify(keys(L.en)), `${loc}: exactly en's keys`, JSON.stringify({ missing: keys(L.en).filter((k) => !(k in L[loc])), extra: keys(L[loc]).filter((k) => !(k in L.en)) }));
+  const wantKeys = keys(L.en).filter((k) => k in L[loc] || !PENDING_TRANSLATION.has(k));
+  ok(JSON.stringify(keys(L[loc])) === JSON.stringify(wantKeys), `${loc}: exactly en's keys (pending-translation keys may be missing)`, JSON.stringify({ missing: keys(L.en).filter((k) => !(k in L[loc]) && !PENDING_TRANSLATION.has(k)), extra: keys(L[loc]).filter((k) => !(k in L.en)) }));
   const bad = keys(L.en).filter((k) => k in L[loc] && fills(L.en[k]).replace('{n}', '') !== fills(L[loc][k]).replace('{n}', ''));
   ok(!bad.length, `${loc}: the same fills as English`, bad.join(', '));
   ok(keys(L.en).every((k) => typeof L.en[k] !== 'object' || (typeof L[loc][k] === 'object' && 'other' in L[loc][k])), `${loc}: plurals have "other"`);
