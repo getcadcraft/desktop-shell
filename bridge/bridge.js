@@ -87,6 +87,18 @@
   'use strict';
   const flags = window.__ccShellFlags || {};
   const mobile = flags.mobile === true;
+  // 0.15.1: Android's system web view (seen in 145) offers SpeechRecognition.available() and install() but has no on-device
+  // speech service behind them. Asking ends the page's process ("No binder found for interface media.mojom.OnDeviceSpeechRecognition"),
+  // and Android then ends Studio: every app closed right after its splash. No page, add-on or older script may reach them here.
+  // On-device speech is not offered in this web view, so the honest answer is "unavailable".
+  if (typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')) {
+    for (const SR of [window.SpeechRecognition, window.webkitSpeechRecognition]) {
+      if (!SR) continue;
+      for (const name of ['available', 'install']) {
+        try { Object.defineProperty(SR, name, { configurable: true, writable: true, value: () => Promise.resolve(name === 'available' ? 'unavailable' : false) }); } catch { /* fixed by the web view: app-access.js does not ask on Android either */ }
+      }
+    }
+  }
   // Already here: a frame's window outlives its first (about:blank) document, so a new document only needs its listeners.
   if (window.cadcraftDesktop) { if (typeof window.__ccDocHooks === 'function') window.__ccDocHooks(); return; }
   // A view inside the hub's page (tablets): only one level deep, only under our own top frame.

@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "ይህ ኮምፒውተር በgetcadcraft.com ላይ ከመለያ ወጥቷል። የደመና ንድፎችዎን ለመጠቀም እንደገና ይግቡ፤ በዚህ ኮምፒውተር ላይ ምንም ነገር አልጠፋም።",
   "desktop.reason.offline_signout": "በዚህ ኮምፒውተር ላይ ወጥተዋል። ድረ-ገጹ ሊደረስበት አልቻለም፤ መግቢያው በgetcadcraft.com/account/security ላይም ተዘርዝሯል፣ እዚያም ማስወገድ ይችላሉ።",
   "desktop.reason.keystore": "የዚህ ኮምፒውተር የምስክር ወረቀት ማከማቻ መግቢያውን አልተቀበለውም።",
+  "desktop.reason.keystore_none": "በዚህ ኮምፒውተር ላይ ምንም የቁልፍ ማከማቻ (keyring) አገልግሎት እየሰራ ስላልሆነ መግቢያዎን በአስተማማኝ ሁኔታ የሚያስቀምጡበት ቦታ የለም። ይጫኑት (በአብዛኛዎቹ የሊኑክስ ዴስክቶፖች ላይ የጥቅሉ ስም gnome-keyring ነው)፣ ክፍለ ጊዜዎን እንደገና ይጀምሩ፣ ከዚያ እንደገና ይሞክሩ።",
+  "desktop.reason.keystore_locked": "የቁልፍ ማከማቻዎ ተቆልፏል፣ ወይም የመክፈቻ መስኮቱ ተዘግቷል። ይክፈቱት (ብዙውን ጊዜ የመግቢያ የይለፍ ቃልዎን ይጠይቃል)፣ ከዚያ እንደገና ይሞክሩ።",
+  "desktop.reason.keystore_flatpak": "ይህ Flatpak ወደ ቁልፍ ማከማቻዎ መድረስ አይፈቀድለትም። አንድ ጊዜ በተርሚናል ውስጥ ይህንን ያሂዱ፦ flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio። እንደ GNOME Keyring ያለ የቁልፍ ማከማቻ አገልግሎት መሥራቱን ያረጋግጡ፣ Studioን እንደገና ያስጀምሩ፣ ከዚያ እንደገና ይሞክሩ።",
+  "desktop.reason.keystore_session": "ለዚህ ክፍለ ጊዜ ብቻ ገብተዋል፦ ምንም የቁልፍ ማከማቻ መግቢያውን ስላልተቀበለ ይህንን ኮምፒውተር ካስጀመሩ በኋላ እንደገና እንዲገቡ ይጠየቃሉ።",
+  "desktop.account.try_again": "እንደገና ይሞክሩ",
+  "desktop.account.keystore.spent": "አሁን ያጸደቁት ኮድ ጥቅም ላይ ውሏል እና እንደገና ሊገባ አይችልም። እንደገና ይሞክሩ አዲስ ኮድ ይሰጥዎታል።",
+  "desktop.account.support.title": "ለድጋፍ የሚሆኑ ዝርዝሮች",
+  "desktop.account.support.copy": "ዝርዝሮችን ቅዳ",
+  "desktop.account.support.copied": "ተቀድቷል",
   "desktop.carry.title": "CadCraft Studioን በማዘጋጀት ላይ",
   "desktop.carry.text": "ከዚህ በፊት ከተጫኑ የተለዩ መተግበሪያዎች ቅንብሮችዎን፣ የቅርብ ጊዜ ፋይሎችዎንና የማገገሚያ ቅጂዎችዎን ወደ Studio በማምጣት ላይ።"
 }

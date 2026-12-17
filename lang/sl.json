@@ -31,6 +31,15 @@
   "desktop.reason.revoked": "Ta računalnik je bil odjavljen na getcadcraft.com. Znova se prijavite, če želite uporabljati risbe v oblaku; nič na tem računalniku ni izgubljeno.",
   "desktop.reason.offline_signout": "Na tem računalniku je odjava opravljena. Spletnega mesta ni bilo mogoče doseči: prijava je navedena tudi na getcadcraft.com/account/security, kjer jo lahko odstranite.",
   "desktop.reason.keystore": "Shramba poverilnic tega računalnika je prijavo zavrnila.",
+  "desktop.reason.keystore_none": "Na tem računalniku ne teče nobena storitev ključnic, zato prijave ni mogoče varno shraniti. Namestite jo (na večini namiznih okolij Linux je paket imenovan gnome-keyring), znova zaženite sejo in nato poskusite znova.",
+  "desktop.reason.keystore_locked": "Vaša ključnica je zaklenjena ali pa je bilo okno za odklepanje zaprto. Odklenite jo (običajno zahteva geslo za prijavo v sistem) in nato poskusite znova.",
+  "desktop.reason.keystore_flatpak": "Ta Flatpak nima dovoljenja za dostop do vaše ključnice. Enkrat v terminalu zaženite ukaz: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Prepričajte se, da teče storitev ključnic, na primer GNOME Keyring, znova zaženite Studio in nato poskusite znova.",
+  "desktop.reason.keystore_session": "Prijava velja samo za to sejo: nobena ključnica je ni sprejela, zato se boste morali po ponovnem zagonu računalnika znova prijaviti.",
+  "desktop.account.try_again": "Poskusi znova",
+  "desktop.account.keystore.spent": "Koda, ki ste jo pravkar odobrili, je že porabljena in je ni mogoče znova vnesti. Gumb Poskusi znova vam da novo kodo.",
+  "desktop.account.support.title": "Podrobnosti za podporo",
+  "desktop.account.support.copy": "Kopiraj podrobnosti",
+  "desktop.account.support.copied": "Kopirano",
   "desktop.carry.title": "Priprava programa CadCraft Studio",
   "desktop.carry.text": "Prenos vaših nastavitev, nedavnih datotek in obnovitvenih kopij iz ločenih aplikacij, nameščenih prej."
 }

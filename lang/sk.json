@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "Tento počítač bol odhlásený na getcadcraft.com. Prihláste sa znova, aby ste mohli používať cloudové výkresy; na tomto počítači sa nič nestratilo.",
   "desktop.reason.offline_signout": "Odhlásenie na tomto počítači bolo vykonané. Webová stránka nebola dostupná: prihlásenie je uvedené aj na getcadcraft.com/account/security, kde ho môžete odstrániť.",
   "desktop.reason.keystore": "Úložisko prihlasovacích údajov tohto počítača prihlásenie odmietlo.",
+  "desktop.reason.keystore_none": "Na tomto počítači nebeží žiadna služba kľúčenky, takže tu nie je bezpečné miesto na uloženie vášho prihlásenia. Nainštalujte ju (na väčšine linuxových pracovných prostredí sa balík volá gnome-keyring), reštartujte reláciu a potom to skúste znova.",
+  "desktop.reason.keystore_locked": "Vaša kľúčenka je zamknutá alebo sa zavrelo jej okno na odomknutie. Odomknite ju (zvyčajne sa pýta heslo do prihlásenia) a potom to skúste znova.",
+  "desktop.reason.keystore_flatpak": "Tento Flatpak nemá povolený prístup ku kľúčenke. Raz spustite v termináli tento príkaz: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Uistite sa, že beží služba kľúčenky, napríklad GNOME Keyring, reštartujte Studio a potom to skúste znova.",
+  "desktop.reason.keystore_session": "Prihlásenie platí len pre túto reláciu: žiadna kľúčenka prihlásenie neprijala, takže sa po reštartovaní tohto počítača budete musieť znova prihlásiť.",
+  "desktop.account.try_again": "Skúsiť znova",
+  "desktop.account.keystore.spent": "Kód, ktorý ste práve schválili, je už použitý a nedá sa znova zadať. Tlačidlo Skúsiť znova vám vygeneruje nový.",
+  "desktop.account.support.title": "Podrobnosti pre podporu",
+  "desktop.account.support.copy": "Kopírovať podrobnosti",
+  "desktop.account.support.copied": "Skopírované",
   "desktop.carry.title": "Nastavenie aplikácie CadCraft Studio",
   "desktop.carry.text": "Prenášajú sa Vaše nastavenia, nedávne súbory a záložné kópie zo samostatných aplikácií nainštalovaných predtým."
 }

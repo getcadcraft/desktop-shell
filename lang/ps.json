@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "دا کمپیوټر په getcadcraft.com کې ووتل. د کلاوډ نقشو د کارولو لپاره بیا ننوځئ؛ په دې کمپیوټر کې هیڅ شی ورک نه شو.",
   "desktop.reason.offline_signout": "په دې کمپیوټر کې ووتل. ویب پاڼه ته اړیکه نشوه نیول کېدای: ننوتل په getcadcraft.com/account/security کې هم لیست شوی، چیرته چې تاسو یې لرې کولای شئ.",
   "desktop.reason.keystore": "د دې کمپیوټر د اعتبار ذخیره ننوتل رد کړل.",
+  "desktop.reason.keystore_none": "پدې کمپیوټر کې د کلیدي ځای خدمت نه پرمخ څرخي، نو ستاسو د ننوتلو معلومات خوندي ساتلو ځای نشته. یو نصب کړئ (په ډیرو لینکس ډیسکټاپونو کې بسته gnome-keyring نومیږي)، خپل سشن بیا پیل کړئ، بیا هڅه وکړئ.",
+  "desktop.reason.keystore_locked": "ستاسو کلیدي ځای قفل دی، یا د پرانیستلو موده پای ته رسیدلې ده. هغه پرانیزئ (معمولاً ستاسو د ننوتلو پټنوم غواړي)، بیا هڅه وکړئ.",
+  "desktop.reason.keystore_flatpak": "دا Flatpak ستاسو کلیدي ځای ته د رسېدو اجازه نلري. یو ځل په ترمینل کې دا چلوئ: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. ډاډ ترلاسه کړئ چې د GNOME Keyring په شان یو کلیدي ځای خدمت پرمخ ځي، Studio بیا پیل کړئ، بیا هڅه وکړئ.",
+  "desktop.reason.keystore_session": "یوازې د دې سشن لپاره ننوتل شوي: هېڅ کلیدي ځای ننوتل ونه منل، نو د دې کمپیوټر له بیا پیل وروسته به له تاسو بیا د ننوتلو غوښتنه وشي.",
+  "desktop.account.try_again": "بیا هڅه کول",
+  "desktop.account.keystore.spent": "هغه کوډ چې تازه تصویب مو کړ کارول شوی دی او بیا نشي ځای پر ځای کېدای. بیا هڅه کول یو نوی کوډ درکوي.",
+  "desktop.account.support.title": "د ملاتړ لپاره توضیحات",
+  "desktop.account.support.copy": "توضیحات کاپي کول",
+  "desktop.account.support.copied": "کاپي شو",
   "desktop.carry.title": "د CadCraft Studio تنظیمول",
   "desktop.carry.text": "له مخکې نصب شوو جلا اپونو څخه ستاسو امستنې، وروستي فایلونه او بېرته راګرځولو کاپي وړل کېږي."
 }

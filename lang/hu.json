@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Ezt a számítógépet kijelentkeztették a getcadcraft.com oldalon. Jelentkezzen be újra a felhős rajzok használatához; semmi nem veszett el ezen a számítógépen.",
   "desktop.reason.offline_signout": "Kijelentkezve ezen a számítógépen. A weboldal nem érhető el: a bejelentkezés a getcadcraft.com/account/security oldalon is szerepel, ahol eltávolíthatja.",
   "desktop.reason.keystore": "A számítógép hitelesítésitároló-szolgáltatása elutasította a bejelentkezést.",
+  "desktop.reason.keystore_none": "Ezen a számítógépen nem fut kulcstartó szolgáltatás, ezért nincs biztonságos hely a bejelentkezés tárolására. Telepítse (a legtöbb Linux asztalon a csomag neve gnome-keyring), indítsa újra a munkamenetet, majd próbálja újra.",
+  "desktop.reason.keystore_locked": "A kulcstartó zárolva van, vagy a feloldási időszak lejárt. Oldja fel (általában a bejelentkezési jelszót kéri), majd próbálja újra.",
+  "desktop.reason.keystore_flatpak": "Ez a Flatpak nem fér hozzá a kulcstartójához. Egyszer futtassa le a terminálban a következő parancsot: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Győződjön meg róla, hogy fut kulcstartó szolgáltatás, például a GNOME Keyring, indítsa újra a Studio alkalmazást, majd próbálja újra.",
+  "desktop.reason.keystore_session": "Bejelentkezve csak erre a munkamenetre: egyik kulcstartó sem fogadta el a bejelentkezést, ezért a számítógép újraindítása után újra be kell jelentkezni.",
+  "desktop.account.try_again": "Újrapróbálkozás",
+  "desktop.account.keystore.spent": "A most jóváhagyott kód már felhasználásra került, és nem írható be újra. Az Újrapróbálkozás új kódot ad.",
+  "desktop.account.support.title": "Részletek a támogatáshoz",
+  "desktop.account.support.copy": "Részletek másolása",
+  "desktop.account.support.copied": "Másolva",
   "desktop.carry.title": "A CadCraft Studio beállítása",
   "desktop.carry.text": "A korábban telepített különálló alkalmazások beállításainak, legutóbbi fájljainak és helyreállítási másolatainak átvétele."
 }

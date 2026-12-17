@@ -1,5 +1,7 @@
 {
   "@locale": "gn",
+  "@name": "Avañeʼẽ",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "desktop.account.title": "Ingresar a getcadcraft.com",
   "desktop.account.signed_out.text": "Ingresar hace que esta aplicación pueda abrir y guardar tus planos de la nube. Acá recibís un código corto y lo aprobás en el sitio web, desde tu propio navegador. Nada secreto se escribe ni se copia.",
   "desktop.account.get_code": "Obtener un código",
@@ -27,6 +29,15 @@
   "desktop.reason.revoked": "Esta computadora fue desconectada en getcadcraft.com. Volvé a ingresar para usar tus planos de la nube; no se perdió nada en esta computadora.",
   "desktop.reason.offline_signout": "Sesión cerrada en esta computadora. No se pudo contactar el sitio web: el inicio de sesión también figura en getcadcraft.com/account/security, donde podés quitarlo.",
   "desktop.reason.keystore": "El almacén de credenciales de esta computadora rechazó el inicio de sesión.",
+  "desktop.reason.keystore_none": "Ndaipóri servicio de llavero oñeñandu ko kompiutádorpe, upévare ndaipóri lugar seguro oñongatu hag̃ua ndereingreso. Ejapo peteĩ instalación (háñete GNOME Keyring paquete rehe Linux escritorio hetaiterei), eñeʼẽ jey ndesesión, upéi eprobá jey.",
+  "desktop.reason.keystore_locked": "Ndellavero oñemoĩ'ỹva térã ohasa hína ijetuʼu. Ejeporavo (heta vez opedi ndeconstraseña), upéi eprobá jey.",
+  "desktop.reason.keystore_flatpak": "Ko Flatpak ndaikatúi oike ndellavero rapykéva. Peteĩ jey terminálpe ejapo: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Eikuaa'ẽ che GNOME Keyring ánte oñeñandu servicio, eñeʼẽ jey Studio, upéi eprobá jey.",
+  "desktop.reason.keystore_session": "Ojeikepa ko sesión aja ntegua: ndaipóri llavero ojoaporã ndereingreso, upévare oikóta ndeikekuaa jey ndeʼeʼi rire ko kompiutádor.",
+  "desktop.account.try_again": "Probar de nuevo",
+  "desktop.account.keystore.spent": "Ko código eaprobáva oñemboguejýma ha ndaikatúi jey oñemoĩ. Probar de nuevo ome'ẽta pyahu.",
+  "desktop.account.support.title": "Detalles para soporte",
+  "desktop.account.support.copy": "Copiar detalles",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "Configurando CadCraft Studio",
   "desktop.carry.text": "Trayendo tus configuraciones, archivos recientes y copias de recuperación de las aplicaciones separadas instaladas antes."
 }

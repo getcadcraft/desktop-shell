@@ -33,6 +33,15 @@
   "desktop.reason.revoked": "سُجِّل خروج هذا الحاسوب في getcadcraft.com. سجِّل الدخول مرة أخرى لاستخدام رسوماتك السحابية؛ لم يُفقد شيء على هذا الحاسوب.",
   "desktop.reason.offline_signout": "سُجِّل الخروج على هذا الحاسوب. تعذّر الوصول إلى الموقع: تسجيل الدخول مدرج أيضًا في getcadcraft.com/account/security حيث يمكنك إزالته.",
   "desktop.reason.keystore": "رفض مخزن بيانات الاعتماد في هذا الحاسوب تسجيل الدخول.",
+  "desktop.reason.keystore_none": "لا تعمل خدمة مخزن المفاتيح على هذا الكمبيوتر، لذلك لا يوجد مكان آمن لحفظ تسجيل دخولك. ثبّت خدمة منه (على معظم أجهزة Linux المكتبية اسم الحزمة gnome-keyring)، ثم أعد تشغيل جلستك وحاول مرة أخرى.",
+  "desktop.reason.keystore_locked": "مخزن المفاتيح مقفل، أو أُغلقت نافذة فتحه. افتحه (عادةً يطلب كلمة مرور تسجيل الدخول)، ثم حاول مرة أخرى.",
+  "desktop.reason.keystore_flatpak": "لا يُسمح لهذا الـ Flatpak بالوصول إلى مخزن المفاتيح. شغّل هذا الأمر مرة واحدة في الطرفية: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. تأكد من أن خدمة مخزن مفاتيح مثل GNOME Keyring تعمل، ثم أعد تشغيل Studio وحاول مرة أخرى.",
+  "desktop.reason.keystore_session": "تم تسجيل الدخول لهذه الجلسة فقط: لم يقبل أي مخزن مفاتيح تسجيل الدخول، لذلك ستُطلب منك إعادة تسجيل الدخول بعد إعادة تشغيل هذا الكمبيوتر.",
+  "desktop.account.try_again": "حاول مرة أخرى",
+  "desktop.account.keystore.spent": "الرمز الذي وافقت عليه للتو مُستهلَك ولا يمكن إدخاله مرة أخرى. زر حاول مرة أخرى يعطيك رمزًا جديدًا.",
+  "desktop.account.support.title": "تفاصيل للدعم",
+  "desktop.account.support.copy": "نسخ التفاصيل",
+  "desktop.account.support.copied": "تم النسخ",
   "desktop.carry.title": "جارٍ إعداد CadCraft Studio",
   "desktop.carry.text": "جارٍ نقل إعداداتك وملفاتك الأخيرة ونسخ الاسترداد من التطبيقات المنفصلة المثبّتة سابقًا."
 }

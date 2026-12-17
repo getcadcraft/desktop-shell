@@ -31,6 +31,15 @@
   "desktop.reason.revoked": "Šis kompiuteris svetainėje getcadcraft.com buvo atjungtas. Prisijunkite iš naujo, kad naudotumėte debesies brėžinius; šiame kompiuteryje nieko nepražuvo.",
   "desktop.reason.offline_signout": "Šiame kompiuteryje atsijungta. Svetainės pasiekti nepavyko: prisijungimas taip pat nurodytas getcadcraft.com/account/security, kur jį galite pašalinti.",
   "desktop.reason.keystore": "Šio kompiuterio slaptažodžių saugykla atmetė prisijungimą.",
+  "desktop.reason.keystore_none": "Šiame kompiuteryje neveikia raktinės paslauga, todėl nėra saugios vietos, kur laikyti jūsų prisijungimą. Įdiekite ją (daugumoje Linux darbalaukių paketas vadinasi gnome-keyring), paleiskite sesiją iš naujo ir bandykite dar kartą.",
+  "desktop.reason.keystore_locked": "Jūsų raktinė užrakinta arba jos atrakinimo langas buvo uždarytas. Atrakinkite ją (paprastai bus paprašyta įvesti prisijungimo slaptažodį) ir bandykite dar kartą.",
+  "desktop.reason.keystore_flatpak": "Šis Flatpak neturi leidimo pasiekti jūsų raktinės. Vieną kartą terminale paleiskite: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Įsitikinkite, kad veikia raktinės paslauga, pavyzdžiui GNOME Keyring, iš naujo paleiskite Studio ir bandykite dar kartą.",
+  "desktop.reason.keystore_session": "Prisijungta tik šiai sesijai: joks raktinė nepriėmė prisijungimo, todėl iš naujo perkrovus kompiuterį bus prašoma prisijungti dar kartą.",
+  "desktop.account.try_again": "Bandyti dar kartą",
+  "desktop.account.keystore.spent": "Ką tik patvirtintas kodas jau panaudotas ir jo nebegalima įvesti iš naujo. Bandyti dar kartą sugeneruos naują.",
+  "desktop.account.support.title": "Duomenys palaikymo tarnybai",
+  "desktop.account.support.copy": "Kopijuoti duomenis",
+  "desktop.account.support.copied": "Nukopijuota",
   "desktop.carry.title": "Nustatoma CadCraft Studio",
   "desktop.carry.text": "Perkeliami jūsų parametrai, naujausi failai ir atkūrimo kopijos iš anksčiau įdiegtų atskirų programų."
 }

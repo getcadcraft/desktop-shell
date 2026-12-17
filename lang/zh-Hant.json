@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "本電腦已在getcadcraft.com上登出。若要使用雲端圖形，請重新登入；本電腦上的內容都沒有遺失。",
   "desktop.reason.offline_signout": "已在本電腦上登出。無法連線至網站：此登入也列於getcadcraft.com/account/security，可在該處移除。",
   "desktop.reason.keystore": "本電腦的憑證儲存區拒絕了此次登入。",
+  "desktop.reason.keystore_none": "這台電腦上沒有執行中的鑰匙圈服務，因此沒有安全的地方可保存登入資訊。請安裝鑰匙圈服務（在大多數 Linux 桌面上，套件名稱為 gnome-keyring），重新啟動工作階段，然後再試一次。",
+  "desktop.reason.keystore_locked": "鑰匙圈已鎖定，或其解鎖視窗已關閉。請解鎖（通常會要求輸入登入密碼），然後再試一次。",
+  "desktop.reason.keystore_flatpak": "此Flatpak未獲允許存取鑰匙圈。請在終端機中執行一次下列指令：flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio。請確認GNOME Keyring等鑰匙圈服務正在執行，重新啟動Studio，然後再試一次。",
+  "desktop.reason.keystore_session": "僅在此工作階段中登入：沒有任何鑰匙圈接受登入資訊，因此重新啟動此電腦後需要再次登入。",
+  "desktop.account.try_again": "重試",
+  "desktop.account.keystore.spent": "你剛核准的代碼已用完，無法再次輸入。按「重試」可取得新的代碼。",
+  "desktop.account.support.title": "支援人員用詳細資料",
+  "desktop.account.support.copy": "複製詳細資料",
+  "desktop.account.support.copied": "已複製",
   "desktop.carry.title": "正在設定CadCraft Studio",
   "desktop.carry.text": "正在匯入先前安裝的各個獨立應用程式的設定、最近檔案與復原複本。"
 }

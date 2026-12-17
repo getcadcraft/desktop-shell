@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "Šis dators vietnē getcadcraft.com tika izrakstīts. Pierakstieties vēlreiz, lai izmantotu mākoņa rasējumus; nekas šajā datorā nav zaudēts.",
   "desktop.reason.offline_signout": "Izrakstīts šajā datorā. Vietne nebija sasniedzama: pierakstīšanās ir uzskaitīta arī vietnē getcadcraft.com/account/security, kur to varat noņemt.",
   "desktop.reason.keystore": "Šīs ierīces akreditācijas datu glabātuve noraidīja pierakstīšanos.",
+  "desktop.reason.keystore_none": "Šajā datorā nedarbojas atslēgu krātuves pakalpojums, tāpēc nav vietas, kur droši glabāt jūsu pierakstīšanos. Instalējiet to (vairumā Linux darbvirsmu pakotne saucas gnome-keyring), restartējiet sesiju un pēc tam mēģiniet vēlreiz.",
+  "desktop.reason.keystore_locked": "Jūsu atslēgu krātuve ir bloķēta vai tās atbloķēšanas logs ir aizvērts. Atbloķējiet to (parasti tiek prasīta jūsu pieteikšanās parole) un pēc tam mēģiniet vēlreiz.",
+  "desktop.reason.keystore_flatpak": "Šim Flatpak nav atļauts piekļūt jūsu atslēgu krātuvei. Vienreiz terminālī izpildiet šo komandu: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Pārliecinieties, ka darbojas atslēgu krātuves pakalpojums, piemēram, GNOME Keyring, restartējiet Studio un pēc tam mēģiniet vēlreiz.",
+  "desktop.reason.keystore_session": "Pierakstīšanās ir spēkā tikai šai sesijai: neviena atslēgu krātuve to nepieņēma, tāpēc pēc šī datora restartēšanas jums būs jāpierakstās vēlreiz.",
+  "desktop.account.try_again": "Mēģināt vēlreiz",
+  "desktop.account.keystore.spent": "Kods, ko tikko apstiprinājāt, ir izlietots, un to vairs nevar ievadīt. Poga Mēģināt vēlreiz ļauj iegūt jaunu kodu.",
+  "desktop.account.support.title": "Informācija atbalstam",
+  "desktop.account.support.copy": "Kopēt informāciju",
+  "desktop.account.support.copied": "Nokopēts",
   "desktop.carry.title": "CadCraft Studio iestatīšana",
   "desktop.carry.text": "Pārnes iestatījumus, nesen atvērtos failus un atkopšanas kopijas no iepriekš instalētajām atsevišķajām lietotnēm."
 }

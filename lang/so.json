@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Kombiyuutarkan website-ka getcadcraft.com ayaa laga saaray soo galkii. Mar kale soo gal si aad u isticmaasho naqshadahaaga cloud-ka; wax kasta oo kombiyuutarkan ku jiray lama lumin.",
   "desktop.reason.offline_signout": "Kombiyuutarkan waa laga saaray soo galkii. Website-ka lama gaari karin: soo galkan waxaa sidoo kale lagu liistay getcadcraft.com/account/security, halkaas oo aad ka saari kartid.",
   "desktop.reason.keystore": "Kaydka aqoonsiga kombiyuutarkan ayaa diiday soo galka.",
+  "desktop.reason.keystore_none": "Kumbuyuutarkan ma shaqeynayo adeeg furayaal (keyring), sidaas darteed ma jiro meel ammaan ku ah oo lagu kaydiyo galitaankaaga. Rakib mid (kumbuyuutarrada Linux badankood magaceeda waa gnome-keyring), dib u bilow kalfadhigaaga, kadibna isku day mar kale.",
+  "desktop.reason.keystore_locked": "Furahaagu waa xidhan yahay, ama daaqadda furitaankiisa way xirmatay. Furo (badanaaba wuxuu weydiiyaa erayga sirta ah ee galitaanka), kadibna isku day mar kale.",
+  "desktop.reason.keystore_flatpak": "Flatpak-kan uma ogolaa inuu gaaro furahaaga. Mar keliya terminaal ku shaqee amarkan: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio Hubi in adeeg furayaal sida GNOME Keyring socdo, dib u bilow Studio, kadibna isku day mar kale.",
+  "desktop.reason.keystore_session": "Waxaad soo gashay kalfadhigan keliya: ma jiro fure furayaal oo aqbalay galitaankaaga, sidaas darteed mar kale ayaad soo gelaysaa markaad kumbuyuutarkan dib u bilowdo.",
+  "desktop.account.try_again": "Isku day mar kale",
+  "desktop.account.keystore.spent": "Koodka aad hadda ansixisay waa la isticmaalay oo mar kale lagama qori karo. Isku day mar kale wuxuu kuu soo diri doonaa mid cusub.",
+  "desktop.account.support.title": "Faahfaahinta taageerada",
+  "desktop.account.support.copy": "Koobiyee faahfaahinta",
+  "desktop.account.support.copied": "La koobiyeeyay",
   "desktop.carry.title": "Diyaarinta CadCraft Studio",
   "desktop.carry.text": "Waxaa la soo wareejinayaa dejintaadii, faylalkii dhowaa iyo nuqullada soo kabashada ee app-yadii kala go'a ee ka hor la rakibay."
 }

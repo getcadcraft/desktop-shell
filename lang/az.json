@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Bu kompüterdən veb-saytda daxil olma ləğv edilib. Buludda saxlanmış çertyojlarınızdan istifadə etmək üçün yenidən daxil olun; bu kompüterdə heç nə itirilməyib.",
   "desktop.reason.offline_signout": "Bu kompüterdən çıxış edildi. Veb-saytla əlaqə qurmaq mümkün olmadı: bu daxil olma getcadcraft.com/account/security səhifəsində də qeyd olunub və orada silə bilərsiniz.",
   "desktop.reason.keystore": "Bu kompüterin etibarnamə anbarı daxil olmanı rədd etdi.",
+  "desktop.reason.keystore_none": "Bu kompüterdə açar dəsti xidməti işləmir, ona görə girişinizi saxlamaq üçün təhlükəsiz yer yoxdur. Onu quraşdırın (əksər Linux masaüstlərində paketin adı gnome-keyring-dir), sessiyanızı yenidən başladın, sonra yenidən cəhd edin.",
+  "desktop.reason.keystore_locked": "Açar dəstiniz kilidlənib və ya onun açılma müddəti bağlanıb. Onu açın (adətən sizdən giriş parolunuz istənir), sonra yenidən cəhd edin.",
+  "desktop.reason.keystore_flatpak": "Bu Flatpak açar dəstinizə çatmaq icazəsinə malik deyil. Terminalda bir dəfə bu əmri icra edin: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Açar dəsti xidmətinin, məsələn GNOME Keyring-in işlədiyinə əmin olun, Studio-nu yenidən başladın, sonra yenidən cəhd edin.",
+  "desktop.reason.keystore_session": "Yalnız bu sessiya üçün daxil olmusunuz: heç bir açar dəsti girişi qəbul etmədi, ona görə bu kompüteri yenidən başlatdıqdan sonra yenidən daxil olmağınız istəniləcək.",
+  "desktop.account.try_again": "Yenidən cəhd et",
+  "desktop.account.keystore.spent": "Indicə təsdiq etdiyiniz kod artıq istifadə olunub və yenidən daxil edilə bilməz. Yenidən cəhd et düyməsi sizə yeni kod verir.",
+  "desktop.account.support.title": "Dəstək üçün ətraflı məlumat",
+  "desktop.account.support.copy": "Məlumatı kopyala",
+  "desktop.account.support.copied": "Kopyalandı",
   "desktop.carry.title": "CadCraft Studio qurulur",
   "desktop.carry.text": "Əvvəllər ayrıca quraşdırılmış tətbiqlərdən parametrləriniz, son fayllarınız və bərpa nüsxələriniz Studio-ya köçürülür."
 }

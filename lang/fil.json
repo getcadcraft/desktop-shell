@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Na-sign out ang computer na ito sa getcadcraft.com. Mag-sign in ulit para magamit ang iyong cloud drawings; walang nawala sa computer na ito.",
   "desktop.reason.offline_signout": "Na-sign out sa computer na ito. Hindi naabot ang website: nakalista rin ang sign-in sa getcadcraft.com/account/security, kung saan mo ito maaalis.",
   "desktop.reason.keystore": "Tinanggihan ng credential store ng computer na ito ang sign-in.",
+  "desktop.reason.keystore_none": "Walang tumatakbong keyring service sa computer na ito, kaya walang ligtas na lugar para itago ang iyong sign-in. Mag-install nito (sa karamihan ng Linux desktop, ang package ay tinatawag na gnome-keyring), i-restart ang iyong session, saka subukan ulit.",
+  "desktop.reason.keystore_locked": "Naka-lock ang iyong keyring, o nagsara na ang unlock window nito. I-unlock ito (karaniwang hinihingi nito ang iyong login password), saka subukan ulit.",
+  "desktop.reason.keystore_flatpak": "Hindi pinapayagan ang Flatpak na ito na maabot ang iyong keyring. Patakbuhin ito nang isang beses sa terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Siguraduhing tumatakbo ang keyring service gaya ng GNOME Keyring, i-restart ang Studio, saka subukan ulit.",
+  "desktop.reason.keystore_session": "Naka-sign in para sa session na ito lamang: walang keyring ang tumanggap ng sign-in, kaya hihilingin sa iyong mag-sign in ulit pagkatapos mong i-restart ang computer na ito.",
+  "desktop.account.try_again": "Subukan ulit",
+  "desktop.account.keystore.spent": "Na-gamit na ang code na inaprubahan mo at hindi na ito maaaring i-type ulit. Ang Subukan ulit ay magbibigay ng bago.",
+  "desktop.account.support.title": "Mga detalye para sa support",
+  "desktop.account.support.copy": "Kopyahin ang mga detalye",
+  "desktop.account.support.copied": "Nakopya",
   "desktop.carry.title": "Sine-set up ang CadCraft Studio",
   "desktop.carry.text": "Dinadala ang iyong mga setting, kamakailang file at recovery copy mula sa mga hiwalay na app na na-install dati."
 }

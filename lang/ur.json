@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "اس کمپیوٹر کو getcadcraft.com پر سائن آؤٹ کر دیا گیا۔ کلاؤڈ ڈرائنگز استعمال کرنے کے لیے دوبارہ سائن اِن کریں؛ اس کمپیوٹر پر کچھ بھی ضائع نہیں ہوا۔",
   "desktop.reason.offline_signout": "اس کمپیوٹر پر سائن آؤٹ ہو گیا۔ ویب سائٹ تک رسائی نہیں ہو سکی: یہ سائن اِن getcadcraft.com/account/security پر بھی درج ہے، جہاں آپ اسے ہٹا سکتے ہیں۔",
   "desktop.reason.keystore": "اس کمپیوٹر کے کریڈینشل اسٹور نے سائن اِن قبول نہیں کیا۔",
+  "desktop.reason.keystore_none": "اس کمپیوٹر پر کوئی keyring سروس نہیں چل رہی، اس لیے آپ کا سائن اِن رکھنے کی کوئی محفوظ جگہ نہیں ہے۔ اسے انسٹال کریں (زیادہ تر Linux ڈیسک ٹاپ پر اس پیکج کا نام gnome-keyring ہے)، اپنا سیشن دوبارہ شروع کریں، پھر دوبارہ کوشش کریں۔",
+  "desktop.reason.keystore_locked": "آپ کا keyring مقفل ہے، یا اس کی ان لاک ونڈو بند ہو گئی ہے۔ اسے کھولیں (یہ عام طور پر آپ کا لاگ اِن پاس ورڈ مانگتا ہے)، پھر دوبارہ کوشش کریں۔",
+  "desktop.reason.keystore_flatpak": "یہ Flatpak keyring تک رسائی کی اجازت نہیں رکھتا۔ ایک بار ٹرمینل میں یہ کمانڈ چلائیں: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio، پھر یقینی بنائیں کہ GNOME Keyring جیسی کوئی keyring سروس چل رہی ہے، Studio دوبارہ شروع کریں، پھر دوبارہ کوشش کریں۔",
+  "desktop.reason.keystore_session": "صرف اس سیشن کے لیے سائن اِن ہوا ہے: کسی keyring نے سائن اِن قبول نہیں کیا، اس لیے اس کمپیوٹر کو دوبارہ شروع کرنے کے بعد آپ سے دوبارہ سائن اِن کرنے کو کہا جائے گا۔",
+  "desktop.account.try_again": "دوبارہ کوشش کریں",
+  "desktop.account.keystore.spent": "آپ کا ابھی منظور کیا گیا کوڈ ختم ہو چکا ہے اور اسے دوبارہ نہیں لکھا جا سکتا۔ دوبارہ کوشش کریں سے نیا کوڈ مل جائے گا۔",
+  "desktop.account.support.title": "سپورٹ کے لیے تفصیلات",
+  "desktop.account.support.copy": "تفصیلات کاپی کریں",
+  "desktop.account.support.copied": "کاپی ہو گئیں",
   "desktop.carry.title": "CadCraft Studio ترتیب دی جا رہی ہے",
   "desktop.carry.text": "پہلے سے انسٹال الگ ایپس کی ترتیبات، حالیہ فائلیں اور بحالی کی نقول یہاں منتقل کی جا رہی ہیں۔"
 }

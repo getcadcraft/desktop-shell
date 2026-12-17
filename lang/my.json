@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "ဤကွန်ပျူတာကို getcadcraft.com တွင် ထွက်ခဲ့ပြီးပါပြီ။ ကလောင်ဒရော်ဖိုင်များ အသုံးပြုရန် ထပ်ဝင်ရောက်ပါ။ ဤကွန်ပျူတာပေါ်ရှိ တစ်ခုမှ မပျောက်ဆုံးပါ။",
   "desktop.reason.offline_signout": "ဤကွန်ပျူတာတွင် ထွက်ခဲ့ပြီးပါပြီ။ ဝဘ်ဆိုဒ်ကို မဆက်သွယ်နိုင်ပါ- ဤဝင်ရောက်မှုကို getcadcraft.com/account/security တွင်လည်း စာရင်းပြုထားပြီး ၎င်းနေရာတွင် ဖယ်ရှားနိုင်ပါသည်။",
   "desktop.reason.keystore": "ဤကွန်ပျူတာ၏ credential သိုလှောင်ရာနေရာက ဝင်ရောက်မှုကို ပယ်ချလိုက်ပါသည်။",
+  "desktop.reason.keystore_none": "ဤကွန်ပျူတာတွင် keyring ဝန်ဆောင်မှု မလည်ပတ်နေသဖြင့် သင့်ဝင်ရောက်မှုကို လုံခြုံစွာ သိမ်းထားနိုင်သည့်နေရာ မရှိပါ။ တစ်ခုကို ထည့်သွင်းပါ (Linux desktop အများစုတွင် ပက်ကေ့ဂျ်အမည်မှာ gnome-keyring ဖြစ်သည်)၊ session ကို ပြန်စတင်ပြီးနောက် ထပ်ကြိုးစားပါ။",
+  "desktop.reason.keystore_locked": "သင့် keyring ကို ပိတ်ထားသည် သို့မဟုတ် ဖွင့်နိုင်သည့်အချိန် ကုန်ဆုံးသွားပါသည်။ ဖွင့်ပါ (များသောအားဖြင့် သင့် login password ကို မေးပါလိမ့်မည်)၊ ထို့နောက် ထပ်ကြိုးစားပါ။",
+  "desktop.reason.keystore_flatpak": "ဤ Flatpak သည် သင့် keyring သို့ ဝင်ရောက်ခွင့် မရှိပါ။ terminal တွင် တစ်ကြိမ်တည်း ဤအမိန့်ကို run ပါ: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio ။ GNOME Keyring ကဲ့သို့ keyring ဝန်ဆောင်မှု run နေကြောင်း သေချာစေပြီး Studio ကို ပြန်စတင်ကာ ထပ်ကြိုးစားပါ။",
+  "desktop.reason.keystore_session": "ဤဆက်ရှင်အတွက်သာ ဝင်ရောက်ထားသည်။ မည်သည့် keyring မှ ဝင်ရောက်မှုကို လက်မခံခဲ့ပါ၊ ထို့ကြောင့် ဤကွန်ပျူတာကို ပြန်စတင်ပြီးနောက် ထပ်ဝင်ရန် တောင်းဆိုမည် ဖြစ်သည်။",
+  "desktop.account.try_again": "ပြန်ကြိုးစားရန်",
+  "desktop.account.keystore.spent": "သင် အတည်ပြုထားသော ကုဒ်ကို အသုံးပြုပြီးဖြစ်သဖြင့် ပြန်ရိုက်ထည့်၍ မရနိုင်ပါ။ ပြန်ကြိုးစားရန်ကို နှိပ်ပါက အသစ်တစ်ခု ရရှိပါမည်။",
+  "desktop.account.support.title": "အထောက်အပံ့အတွက် အသေးစိတ်",
+  "desktop.account.support.copy": "အသေးစိတ်ကို ကူးရန်",
+  "desktop.account.support.copied": "ကူးပြီးပါပြီ",
   "desktop.carry.title": "CadCraft Studio ကို ပြင်ဆင်နေပါသည်",
   "desktop.carry.text": "ယခင်ထည့်သွင်းထားသော သီးခြားအက်ပ်များမှ ဆက်တင်များ၊ မကြာသေးမီဖိုင်များနှင့် ပြန်လည်ရယူရန် မိတ္တူများကို ယူဆောင်နေပါသည်။"
 }

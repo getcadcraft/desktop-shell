@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "Tento počítač byl na getcadcraft.com odhlášen. Pro práci s cloudovými výkresy se přihlaste znovu; nic na tomto počítači se neztratilo.",
   "desktop.reason.offline_signout": "Na tomto počítači jste odhlášeni. Web nebyl dostupný: přihlášení je také uvedeno na getcadcraft.com/account/security, kde ho můžete odebrat.",
   "desktop.reason.keystore": "Úložiště přihlašovacích údajů tohoto počítače přihlášení odmítlo.",
+  "desktop.reason.keystore_none": "Na tomto počítači neběží žádná služba klíčenky, takže není kam bezpečně uložit vaše přihlášení. Nainstalujte ji (na většině linuxových desktopů se balíček jmenuje gnome-keyring), restartujte relaci a zkuste to znovu.",
+  "desktop.reason.keystore_locked": "Vaše klíčenka je zamknutá nebo bylo zavřeno okno pro její odemknutí. Odemkněte ji (obvykle se zeptá na heslo k přihlášení) a zkuste to znovu.",
+  "desktop.reason.keystore_flatpak": "Tento Flatpak nemá povolen přístup ke klíčence. Jednou spusťte v terminálu tento příkaz: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Ujistěte se, že běží služba klíčenky, například GNOME Keyring, restartujte Studio a zkuste to znovu.",
+  "desktop.reason.keystore_session": "Přihlášení platí jen pro tuto relaci: žádná klíčenka přihlášení nepřijala, takže se po restartu tohoto počítače budete muset znovu přihlásit.",
+  "desktop.account.try_again": "Zkusit znovu",
+  "desktop.account.keystore.spent": "Kód, který jste právě schválili, je už použitý a nelze ho znovu zadat. Tlačítko Zkusit znovu vám vytvoří nový.",
+  "desktop.account.support.title": "Podrobnosti pro podporu",
+  "desktop.account.support.copy": "Kopírovat podrobnosti",
+  "desktop.account.support.copied": "Zkopírováno",
   "desktop.carry.title": "Nastavování CadCraft Studio",
   "desktop.carry.text": "Přenášíme vaše nastavení, poslední soubory a záložní kopie z dříve nainstalovaných samostatných aplikací."
 }

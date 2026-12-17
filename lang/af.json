@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Hierdie rekenaar is op getcadcraft.com afgemeld. Meld weer aan om jou wolktekeninge te gebruik; niks op hierdie rekenaar is verloor nie.",
   "desktop.reason.offline_signout": "Afgemeld op hierdie rekenaar. Die webwerf kon nie bereik word nie: die aanmelding word ook op getcadcraft.com/account/security gelys, waar jy dit kan verwyder.",
   "desktop.reason.keystore": "Hierdie rekenaar se geloofsbriefberging het die aanmelding geweier.",
+  "desktop.reason.keystore_none": "Daar loop geen sleutelbosdiens op hierdie rekenaar nie, dus is daar nêrens veilig om jou aanmelding te bêre nie. Installeer een (op die meeste Linux-lessenaars heet die pakket gnome-keyring), herbegin jou sessie, en probeer dan weer.",
+  "desktop.reason.keystore_locked": "Jou sleutelbos is gesluit, of die ontsluitvenster is toegemaak. Ontsluit dit (dit vra gewoonlik vir jou aanmeldwagwoord), en probeer dan weer.",
+  "desktop.reason.keystore_flatpak": "Hierdie Flatpak mag nie jou sleutelbos bereik nie. Voer dit een keer in 'n terminaal uit: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Maak seker dat 'n sleutelbosdiens soos GNOME Keyring loop, herbegin Studio, en probeer dan weer.",
+  "desktop.reason.keystore_session": "Aangemeld vir hierdie sessie alleen: geen sleutelbos het die aanmelding aanvaar nie, so jy sal gevra word om weer aan te meld nadat jy hierdie rekenaar herbegin het.",
+  "desktop.account.try_again": "Probeer weer",
+  "desktop.account.keystore.spent": "Die kode wat jy pas goedgekeur het, is opgebruik en kan nie weer ingetik word nie. Probeer weer gee jou 'n nuwe een.",
+  "desktop.account.support.title": "Besonderhede vir ondersteuning",
+  "desktop.account.support.copy": "Kopieer besonderhede",
+  "desktop.account.support.copied": "Gekopieer",
   "desktop.carry.title": "Stel CadCraft Studio op",
   "desktop.carry.text": "Instellings, onlangse lêers en herstelkopieë van die afsonderlike programme wat voorheen geïnstalleer was, word oorgedra."
 }

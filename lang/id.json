@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "Komputer ini telah dikeluarkan di getcadcraft.com. Masuk lagi untuk memakai gambar cloud Anda; tidak ada yang hilang di komputer ini.",
   "desktop.reason.offline_signout": "Sudah keluar di komputer ini. Situs web tidak dapat dihubungi: sesi masuk ini masih tercantum di getcadcraft.com/account/security, tempat Anda dapat menghapusnya.",
   "desktop.reason.keystore": "Penyimpanan kredensial komputer ini menolak proses masuk.",
+  "desktop.reason.keystore_none": "Tidak ada layanan keyring yang berjalan di komputer ini, sehingga tidak ada tempat yang aman untuk menyimpan data masuk Anda. Instal salah satu (di sebagian besar desktop Linux paketnya bernama gnome-keyring), mulai ulang sesi Anda, lalu coba lagi.",
+  "desktop.reason.keystore_locked": "Keyring Anda terkunci, atau jendela pembukaannya sudah ditutup. Buka kuncinya (biasanya diminta kata sandi login Anda), lalu coba lagi.",
+  "desktop.reason.keystore_flatpak": "Flatpak ini tidak diizinkan menjangkau keyring Anda. Jalankan perintah ini sekali di terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Pastikan layanan keyring seperti GNOME Keyring sedang berjalan, mulai ulang Studio, lalu coba lagi.",
+  "desktop.reason.keystore_session": "Masuk hanya untuk sesi ini: tidak ada keyring yang menerima data masuk, jadi Anda akan diminta masuk lagi setelah komputer ini dimulai ulang.",
+  "desktop.account.try_again": "Coba lagi",
+  "desktop.account.keystore.spent": "Kode yang baru saja Anda setujui sudah terpakai dan tidak dapat dimasukkan lagi. Coba lagi akan memberi Anda kode baru.",
+  "desktop.account.support.title": "Detail untuk dukungan",
+  "desktop.account.support.copy": "Salin detail",
+  "desktop.account.support.copied": "Disalin",
   "desktop.carry.title": "Menyiapkan CadCraft Studio",
   "desktop.carry.text": "Memindahkan pengaturan, file terbaru, dan salinan pemulihan Anda dari aplikasi terpisah yang terpasang sebelumnya."
 }

@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Questo computer è stato disconnesso su getcadcraft.com. Accedere di nuovo per usare i disegni nel cloud; su questo computer non è andato perso nulla.",
   "desktop.reason.offline_signout": "Disconnesso su questo computer. Il sito web non è raggiungibile: l'accesso risulta ancora in getcadcraft.com/account/security, dove è possibile rimuoverlo.",
   "desktop.reason.keystore": "L'archivio delle credenziali di questo computer ha rifiutato l'accesso.",
+  "desktop.reason.keystore_none": "Su questo computer non è in esecuzione alcun servizio portachiavi, quindi non esiste un posto sicuro in cui conservare l'accesso. Installare un servizio portachiavi (sulla maggior parte dei desktop Linux il pacchetto si chiama gnome-keyring), riavviare la sessione, quindi riprovare.",
+  "desktop.reason.keystore_locked": "Il portachiavi è bloccato oppure la sua finestra di sblocco è stata chiusa. Sbloccarlo (di solito viene richiesta la password di accesso), quindi riprovare.",
+  "desktop.reason.keystore_flatpak": "Questo Flatpak non può accedere al portachiavi. Eseguire una volta da terminale: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Verificare che sia in esecuzione un servizio portachiavi come GNOME Keyring, riavviare Studio, quindi riprovare.",
+  "desktop.reason.keystore_session": "Accesso valido solo per questa sessione: nessun portachiavi ha accettato l'accesso, quindi sarà richiesto di accedere di nuovo dopo il riavvio di questo computer.",
+  "desktop.account.try_again": "Riprova",
+  "desktop.account.keystore.spent": "Il codice appena approvato è già stato usato e non può essere digitato di nuovo. Riprova ne genera uno nuovo.",
+  "desktop.account.support.title": "Dettagli per l'assistenza",
+  "desktop.account.support.copy": "Copia dettagli",
+  "desktop.account.support.copied": "Copiato",
   "desktop.carry.title": "Configurazione di CadCraft Studio",
   "desktop.carry.text": "Trasferimento di impostazioni, file recenti e copie di ripristino dalle app separate installate in precedenza."
 }

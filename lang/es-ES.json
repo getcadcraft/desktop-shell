@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Este equipo cerró su sesión en getcadcraft.com. Inicie sesión de nuevo para usar sus dibujos en la nube; no se perdió nada de este equipo.",
   "desktop.reason.offline_signout": "Sesión cerrada en este equipo. No se pudo conectar con la web: el inicio de sesión también figura en getcadcraft.com/account/security, donde puede quitarlo.",
   "desktop.reason.keystore": "El almacén de credenciales de este equipo rechazó el inicio de sesión.",
+  "desktop.reason.keystore_none": "No hay ningún servicio de llavero en ejecución en este equipo, así que no hay un lugar seguro donde guardar su inicio de sesión. Instale uno (en la mayoría de los escritorios Linux, el paquete se llama gnome-keyring), reinicie la sesión y vuelva a intentarlo.",
+  "desktop.reason.keystore_locked": "Su llavero está bloqueado o se ha cerrado su ventana de desbloqueo. Desbloquéelo (normalmente le pide la contraseña de inicio de sesión) y vuelva a intentarlo.",
+  "desktop.reason.keystore_flatpak": "Este Flatpak no tiene permiso para acceder a su llavero. Ejecute esto una vez en un terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Asegúrese de que un servicio de llavero, como GNOME Keyring, esté en ejecución, reinicie Studio y vuelva a intentarlo.",
+  "desktop.reason.keystore_session": "Sesión iniciada solo para esta sesión: ningún llavero aceptó el inicio de sesión, así que se le pedirá que vuelva a iniciar sesión después de reiniciar este equipo.",
+  "desktop.account.try_again": "Volver a intentarlo",
+  "desktop.account.keystore.spent": "El código que acaba de aprobar ya se ha usado y no se puede volver a introducir. Volver a intentarlo le dará uno nuevo.",
+  "desktop.account.support.title": "Detalles para soporte técnico",
+  "desktop.account.support.copy": "Copiar detalles",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "Configurando CadCraft Studio",
   "desktop.carry.text": "Trasladando sus ajustes, archivos recientes y copias de recuperación de las aplicaciones separadas instaladas antes."
 }

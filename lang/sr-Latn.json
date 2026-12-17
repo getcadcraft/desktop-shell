@@ -1,5 +1,7 @@
 {
   "@locale": "sr-Latn",
+  "@name": "Srpski (latinica)",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "desktop.account.title": "Prijavi se na getcadcraft.com",
   "desktop.account.signed_out.text": "Prijava omogućava ovoj aplikaciji da otvara i čuva vaše crteže u oblaku. Ovde dobijate kratak kod i odobravate ga na veb-sajtu, u sopstvenom pregledaču. Ništa tajno se ne unosi niti kopira.",
   "desktop.account.get_code": "Zatraži kod",
@@ -28,6 +30,15 @@
   "desktop.reason.revoked": "Ovaj računar je odjavljen na getcadcraft.com. Prijavite se ponovo da biste koristili crteže u oblaku; ništa na ovom računaru nije izgubljeno.",
   "desktop.reason.offline_signout": "Odjavljeni ste na ovom računaru. Veb-sajt nije bio dostupan: prijava je takođe navedena na getcadcraft.com/account/security, gde je možete ukloniti.",
   "desktop.reason.keystore": "Skladište akreditiva ovog računara odbilo je prijavu.",
+  "desktop.reason.keystore_none": "Na ovom računaru ne radi nijedan servis za čuvanje ključeva, pa nema bezbednog mesta na kome bi se čuvala vaša prijava. Instalirajte ga (na većini Linux radnih okruženja paket se zove gnome-keyring), ponovo pokrenite sesiju, pa pokušajte ponovo.",
+  "desktop.reason.keystore_locked": "Vaš servis za čuvanje ključeva je zaključan ili je prozor za otključavanje zatvoren. Otključajte ga (obično traži lozinku za prijavu na računar), pa pokušajte ponovo.",
+  "desktop.reason.keystore_flatpak": "Ovaj Flatpak nema dozvolu da pristupi servisu za čuvanje ključeva. Jednom pokrenite ovu komandu u terminalu: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Proverite da servis za čuvanje ključeva, kao što je GNOME Keyring, radi, ponovo pokrenite Studio, pa pokušajte ponovo.",
+  "desktop.reason.keystore_session": "Prijavljeni ste samo za ovu sesiju: nijedan servis za čuvanje ključeva nije prihvatio prijavu, pa ćete morati ponovo da se prijavite posle ponovnog pokretanja ovog računara.",
+  "desktop.account.try_again": "Pokušaj ponovo",
+  "desktop.account.keystore.spent": "Kod koji ste upravo odobrili je iskorišćen i ne može se ponovo uneti. Dugme Pokušaj ponovo daje novi kod.",
+  "desktop.account.support.title": "Detalji za podršku",
+  "desktop.account.support.copy": "Kopiraj detalje",
+  "desktop.account.support.copied": "Kopirano",
   "desktop.carry.title": "Podešavanje CadCraft Studio",
   "desktop.carry.text": "Prenose se podešavanja, nedavne datoteke i kopije za oporavak iz zasebnih aplikacija instaliranih ranije."
 }

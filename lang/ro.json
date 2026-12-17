@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "Acest computer a fost deconectat de pe getcadcraft.com. Conectați-vă din nou pentru a folosi desenele din cloud; nimic de pe acest computer nu s-a pierdut.",
   "desktop.reason.offline_signout": "Deconectat de pe acest computer. Site-ul nu a putut fi contactat: conectarea este listată și pe getcadcraft.com/account/security, unde o puteți elimina.",
   "desktop.reason.keystore": "Depozitul de credențiale al acestui computer a refuzat conectarea.",
+  "desktop.reason.keystore_none": "Nu rulează niciun serviciu de gestionare a cheilor pe acest computer, deci nu există un loc sigur în care să fie păstrată conectarea. Instalați unul (pe majoritatea mediilor desktop Linux pachetul se numește gnome-keyring), reporniți sesiunea, apoi încercați din nou.",
+  "desktop.reason.keystore_locked": "Trusa de chei este blocată sau fereastra ei de deblocare a fost închisă. Deblocați-o (de obicei se cere parola de conectare la sistem), apoi încercați din nou.",
+  "desktop.reason.keystore_flatpak": "Acest Flatpak nu are voie să acceseze trusa de chei. Rulați o singură dată, într-un terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Asigurați-vă că rulează un serviciu de chei, precum GNOME Keyring, reporniți Studio, apoi încercați din nou.",
+  "desktop.reason.keystore_session": "Conectat doar pentru această sesiune: nicio trusă de chei nu a acceptat conectarea, deci conectarea va fi cerută din nou după ce reporniți acest computer.",
+  "desktop.account.try_again": "Încercați din nou",
+  "desktop.account.keystore.spent": "Codul pe care tocmai l-ați aprobat a fost deja folosit și nu mai poate fi introdus. Butonul Încercați din nou generează unul nou.",
+  "desktop.account.support.title": "Detalii pentru asistență",
+  "desktop.account.support.copy": "Copiere detalii",
+  "desktop.account.support.copied": "Copiat",
   "desktop.carry.title": "Configurarea CadCraft Studio",
   "desktop.carry.text": "Se transferă setările, fișierele recente și copiile de recuperare din aplicațiile separate instalate anterior."
 }

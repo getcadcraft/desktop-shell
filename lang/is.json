@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Þessi tölva var skráð út á getcadcraft.com. Skráðu þig inn aftur til að nota skýjateikningarnar þínar; ekkert á þessari tölvu tapaðist.",
   "desktop.reason.offline_signout": "Skráð út á þessari tölvu. Ekki náðist samband við vefsíðuna: innskráningin er einnig skráð á getcadcraft.com/account/security, þar sem hægt er að fjarlægja hana.",
   "desktop.reason.keystore": "Lykilgeymsla þessarar tölvu hafnaði innskráningunni.",
+  "desktop.reason.keystore_none": "Engin lyklaþjónusta er í gangi á þessari tölvu, þannig að hvergi er öruggt að geyma innskráninguna þína. Settu upp einn (á flestum Linux-skjáborðum heitir pakkinn gnome-keyring), endurræstu setuna og reyndu aftur.",
+  "desktop.reason.keystore_locked": "Lyklakippan þín er læst, eða tímaglugganum til að opna hana var lokað. Opnaðu hana (hún biður venjulega um innskráningarlykilorðið þitt) og reyndu aftur.",
+  "desktop.reason.keystore_flatpak": "Þessu Flatpak er ekki leyft að ná í lyklakippuna þína. Keyrðu þessa skipun einu sinni í flugstöð: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Gakktu úr skugga um að lyklaþjónusta, til dæmis GNOME Keyring, sé í gangi, endurræstu Studio og reyndu aftur.",
+  "desktop.reason.keystore_session": "Innskráð fyrir þessa setu eingöngu: engin lyklakippa tók við innskráningunni, þannig að þú þarft að skrá þig inn aftur eftir að þessi tölva er endurræst.",
+  "desktop.account.try_again": "Reyna aftur",
+  "desktop.account.keystore.spent": "Kóðinn sem þú samþykktir er uppurinn og ekki hægt að slá hann inn aftur. Með „Reyna aftur“ færðu nýjan kóða.",
+  "desktop.account.support.title": "Upplýsingar fyrir þjónustuver",
+  "desktop.account.support.copy": "Afrita upplýsingar",
+  "desktop.account.support.copied": "Afritað",
   "desktop.carry.title": "Uppsetning CadCraft Studio",
   "desktop.carry.text": "Flyt stillingar, nýlegar skrár og endurheimtarafrit úr eldri, sérstökum forritum sem voru sett upp áður."
 }

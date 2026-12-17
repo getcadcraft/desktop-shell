@@ -17,6 +17,7 @@
 //! - presence fan-out, pings every 2 s, 3 missed = gone, flood control, limits;
 //! - catch-up from the log or a snapshot, `saved`, `end`.
 
+use super::addons::Addons;
 use super::crypto;
 use super::msg::{get, get_arr, get_str, get_u64, map, Envelope, PROTOCOL};
 use rmpv::Value;
@@ -330,6 +331,8 @@ pub struct Session {
     /// This session's people limit (DEC-2-5): starts at `cfg.max_clients`; the host changes it with `limit` (0 = no
     /// limit), and it travels with a handoff.
     people_limit: usize,
+    /// FX.1331: add-on messages, their switch and their session-only tables (§ 4.9).
+    addons: Addons,
     /// The caller's clock at the last frame or tick (codes' time left, for a handoff's state).
     now: Ms,
     pub stats: Stats,
@@ -446,6 +449,7 @@ impl Session {
             handover: Handover::None,
             carried: vec![],
             people_limit,
+            addons: Addons::default(),
             now: 0,
             stats: Stats::default(),
         }
@@ -579,6 +583,7 @@ impl Session {
             ("props", Value::Array(props)),
             ("invites", Value::Array(invites)),
             ("people_limit", (self.people_limit as u64).into()),
+            ("addons_on", self.addons.on.into()),
         ])
     }
 
@@ -602,6 +607,10 @@ impl Session {
         // The host's choice on the people limit carries on (a state from before 0.6 has none: the default).
         if let Some(n) = get_u64(st, "people_limit") {
             s.people_limit = n.min(1_000_000) as usize;
+        }
+        // The host's switch carries on a handoff; the add-ons' tables do not (a game starts again).
+        if get(st, "addons_on").and_then(|v| v.as_bool()) == Some(false) {
+            s.addons.on = false;
         }
         for c in get_arr(st, "clients") {
             let id = get_u64(c, "c").ok_or("client id")? as u32;
@@ -1330,6 +1339,13 @@ impl Session {
             ("catchup", catchup.into()),
             ("last_n", cl.last_n.into()),
         ]);
+        let b = match b {
+            Value::Map(mut m) if cl.role != Role::Replica => {
+                m.push(("addons".into(), self.addons.welcome()));
+                Value::Map(m)
+            }
+            other => other,
+        };
         // The host's window also learns the session's people limit (DEC-2-5), e.g. after a handoff carried a raised one.
         let b = if cl.role == Role::Host {
             match b {
@@ -1457,11 +1473,51 @@ impl Session {
                 }
             }
             "presence" => {
+                let p = self.addons.presence(env.b);
                 let cl = self.clients.get_mut(&c).unwrap();
-                cl.presence = env.b;
+                cl.presence = p;
                 cl.presence_dirty = true;
             }
+            // ---- add-ons (§ 4.9): people who may edit send; everyone but the replica hears
+            "addon" => {
+                let may = matches!(role, Role::Host | Role::Editor);
+                match self.addons.message(c, may, &env.b, now) {
+                    Ok((0, b)) => self.to_people(&Envelope::new("addon").body(b), out),
+                    Ok((to, b)) => {
+                        // to one person (and back to the sender, in the same order as everyone else's)
+                        if self.clients.get(&to).is_some_and(|x| x.state == State::Active && x.role != Role::Replica) {
+                            let e = Envelope::new("addon").body(b);
+                            if to != c {
+                                self.send(to, e.clone(), out);
+                            }
+                            self.send(c, e, out);
+                        } else {
+                            self.send(c, addon_refused(&env.b, "gone"), out);
+                        }
+                    }
+                    Err(why) => self.send(c, addon_refused(&env.b, why), out),
+                }
+            }
+            "addon-set" => {
+                let may = matches!(role, Role::Host | Role::Editor);
+                match self.addons.set(c, may, &env.b, now) {
+                    Ok(b) => self.to_people(&Envelope::new("addon-data").body(b), out),
+                    Err(why) => self.send(c, addon_refused(&env.b, why), out),
+                }
+            }
             // ---- host only
+            "addons" if role == Role::Host => {
+                self.addons.on = get(&env.b, "on").and_then(|v| v.as_bool()) != Some(false);
+                if !self.addons.on {
+                    for cl in self.clients.values_mut() {
+                        let p = std::mem::replace(&mut cl.presence, Value::Nil);
+                        cl.presence_dirty = !p.is_nil();
+                        cl.presence = self.addons.presence(p);
+                    }
+                }
+                let b = map(vec![("on", self.addons.on.into())]);
+                self.to_people(&Envelope::new("addons").body(b), out);
+            }
             "approve" | "deny" | "remove" | "role" if role == Role::Host => self.host_people(&env, now, out),
             "lock" | "unlock" if role == Role::Host => {
                 let keys: Vec<String> = get_arr(&env.b, "keys").iter().filter_map(|v| v.as_str().map(String::from)).collect();
@@ -2159,6 +2215,14 @@ impl Session {
             }
         }
     }
+    /// To every active person and assistant (never the replica: add-on traffic is not the drawing).
+    fn to_people(&self, env: &Envelope, out: &mut Vec<Out>) {
+        for c in self.clients.values().filter(|c| c.state == State::Active && c.role != Role::Replica) {
+            if let Some(conn) = c.conn {
+                out.push(Out::To(conn, env.clone()));
+            }
+        }
+    }
     /// To every active client (the replica too: it needs commits, holds and locks).
     fn broadcast(&self, env: &Envelope, except: Option<u32>, out: &mut Vec<Out>) {
         for c in self.clients.values().filter(|c| c.state == State::Active && Some(c.id) != except) {
@@ -2167,6 +2231,14 @@ impl Session {
             }
         }
     }
+}
+
+fn addon_refused(b: &Value, reason: &str) -> Envelope {
+    let mut v = vec![("id", get_str(b, "id").unwrap_or("").into()), ("reason", reason.into())];
+    if let Some(k) = get_str(b, "k") {
+        v.push(("k", k.into()));
+    }
+    Envelope::new("addon-refuse").body(map(v))
 }
 
 fn code_gone(kid: &str, reason: &str) -> Envelope {

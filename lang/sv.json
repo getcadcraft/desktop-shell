@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Den här datorn loggades ut på getcadcraft.com. Logga in igen för att använda dina molnritningar. Inget på den här datorn har gått förlorat.",
   "desktop.reason.offline_signout": "Utloggad på den här datorn. Webbplatsen kunde inte nås: inloggningen finns också listad på getcadcraft.com/account/security, där du kan ta bort den.",
   "desktop.reason.keystore": "Den här datorns referenslager avvisade inloggningen.",
+  "desktop.reason.keystore_none": "Ingen nyckelringstjänst körs på den här datorn, så det finns ingen säker plats att spara din inloggning. Installera en (på de flesta Linux-skrivbord heter paketet gnome-keyring), starta om sessionen och försök igen.",
+  "desktop.reason.keystore_locked": "Din nyckelring är låst, eller så stängdes dess upplåsningsfönster. Lås upp den (den brukar fråga efter ditt inloggningslösenord) och försök igen.",
+  "desktop.reason.keystore_flatpak": "Den här Flatpaken får inte nå din nyckelring. Kör det här en gång i en terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Kontrollera att en nyckelringstjänst, till exempel GNOME Keyring, körs, starta om Studio och försök igen.",
+  "desktop.reason.keystore_session": "Inloggad endast för den här sessionen: ingen nyckelring godtog inloggningen, så du får logga in igen när du har startat om den här datorn.",
+  "desktop.account.try_again": "Försök igen",
+  "desktop.account.keystore.spent": "Koden du just godkände är förbrukad och kan inte skrivas in igen. Försök igen ger dig en ny.",
+  "desktop.account.support.title": "Uppgifter för support",
+  "desktop.account.support.copy": "Kopiera uppgifter",
+  "desktop.account.support.copied": "Kopierat",
   "desktop.carry.title": "Ställer in CadCraft Studio",
   "desktop.carry.text": "För över dina inställningar, senaste filer och återställningskopior från de separata appar som installerats tidigare."
 }

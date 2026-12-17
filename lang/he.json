@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "המחשב הזה נותק מהחשבון ב-getcadcraft.com. התחברו שוב כדי להשתמש בשרטוטי הענן שלכם; דבר במחשב הזה לא אבד.",
   "desktop.reason.offline_signout": "בוצעה יציאה במחשב הזה. לא ניתן היה להגיע לאתר: ההתחברות מופיעה גם ב-getcadcraft.com/account/security, שם ניתן להסיר אותה.",
   "desktop.reason.keystore": "מאגר האישורים של המחשב הזה דחה את ההתחברות.",
+  "desktop.reason.keystore_none": "אין שירות מחזיק מפתחות פעיל במחשב הזה, ולכן אין מקום בטוח לשמור את הכניסה שלכם. התקינו שירות כזה (ברוב שולחנות העבודה של Linux החבילה נקראת gnome-keyring), הפעילו מחדש את הסשן, ולאחר מכן נסו שוב.",
+  "desktop.reason.keystore_locked": "מחזיק המפתחות שלכם נעול, או שחלון הפתיחה שלו נסגר. פתחו אותו (בדרך כלל מתבקשת סיסמת הכניסה למחשב), ולאחר מכן נסו שוב.",
+  "desktop.reason.keystore_flatpak": "ל-Flatpak הזה אין הרשאה להגיע למחזיק המפתחות. הריצו פעם אחת בחלון טרמינל: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. ודאו ששירות מחזיק מפתחות כמו GNOME Keyring פועל, הפעילו מחדש את Studio, ולאחר מכן נסו שוב.",
+  "desktop.reason.keystore_session": "הכניסה נשמרה לסשן הנוכחי בלבד: אף מחזיק מפתחות לא קיבל אותה, ולכן יתבקשו להתחבר שוב לאחר הפעלה מחדש של המחשב.",
+  "desktop.account.try_again": "ניסיון חוזר",
+  "desktop.account.keystore.spent": "הקוד שאישרתם כבר נוצל ואי אפשר להקליד אותו שוב. לחצו על ניסיון חוזר כדי לקבל קוד חדש.",
+  "desktop.account.support.title": "פרטים לתמיכה",
+  "desktop.account.support.copy": "העתקת הפרטים",
+  "desktop.account.support.copied": "הועתק",
   "desktop.carry.title": "הגדרת CadCraft Studio",
   "desktop.carry.text": "מועברים אל Studio ההגדרות, הקבצים האחרונים ועותקי השחזור מהאפליקציות הנפרדות שהותקנו קודם."
 }

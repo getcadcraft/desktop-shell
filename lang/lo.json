@@ -27,6 +27,15 @@
   "desktop.reason.revoked": "ຄອມພິວເຕີເຄື່ອງນີ້ຖືກອອກຈາກລະບົບຢູ່ getcadcraft.com. ກະລຸນາເຂົ້າສູ່ລະບົບອີກຄັ້ງເພື່ອໃຊ້ແບບແຕ້ມໃນຄລາວດ໌ຂອງທ່ານ; ບໍ່ມີສິ່ງໃດໃນຄອມພິວເຕີເຄື່ອງນີ້ສູນຫາຍ.",
   "desktop.reason.offline_signout": "ອອກຈາກລະບົບໃນຄອມພິວເຕີເຄື່ອງນີ້ແລ້ວ. ບໍ່ສາມາດເຊື່ອມຕໍ່ເວັບໄຊທ໌ໄດ້: ການເຂົ້າສູ່ລະບົບນີ້ຍັງຖືກລະບຸຢູ່ getcadcraft.com/account/security ເຊິ່ງທ່ານສາມາດລຶບອອກໄດ້.",
   "desktop.reason.keystore": "ບ່ອນເກັບຂໍ້ມູນຢັ້ງຢືນຂອງຄອມພິວເຕີເຄື່ອງນີ້ປະຕິເສດການເຂົ້າສູ່ລະບົບ.",
+  "desktop.reason.keystore_none": "ບໍ່ມີບໍລິການ keyring ເຮັດວຽກຢູ່ເຄື່ອງຄອມພິວເຕີນີ້, ດັ່ງນັ້ນຈຶ່ງບໍ່ມີບ່ອນປອດໄພສຳລັບເກັບການເຂົ້າສູ່ລະບົບຂອງທ່ານ. ໃຫ້ຕິດຕັ້ງໜຶ່ງອັນ (ໃນ Linux desktop ສ່ວນໃຫຍ່ແພັກເກດນີ້ຊື່ gnome-keyring), ເລີ່ມ session ໃໝ່, ແລ້ວລອງອີກຄັ້ງ.",
+  "desktop.reason.keystore_locked": "keyring ຂອງທ່ານຖືກລັອກ ຫຼື ໝົດເວລາປົດລັອກແລ້ວ. ໃຫ້ປົດລັອກມັນ (ໂດຍປົກກະຕິຈະຖາມລະຫັດຜ່ານເຂົ້າສູ່ລະບົບ), ແລ້ວລອງອີກຄັ້ງ.",
+  "desktop.reason.keystore_flatpak": "Flatpak ນີ້ບໍ່ໄດ້ຮັບອະນຸຍາດໃຫ້ເຂົ້າເຖິງ keyring ຂອງທ່ານ. ໃຫ້ເປີດ terminal ແລ້ວເຮັດຄຳສັ່ງນີ້ຄັ້ງດຽວ: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio ໃຫ້ແນ່ໃຈວ່າບໍລິການ keyring ເຊັ່ນ GNOME Keyring ກຳລັງເຮັດວຽກ, ເປີດ Studio ໃໝ່, ແລ້ວລອງອີກຄັ້ງ.",
+  "desktop.reason.keystore_session": "ເຂົ້າສູ່ລະບົບສຳລັບເຊດຊັນນີ້ເທົ່ານັ້ນ: ບໍ່ມີ keyring ໃດຍອມຮັບການເຂົ້າສູ່ລະບົບ, ດັ່ງນັ້ນທ່ານຈະຖືກຂໍໃຫ້ເຂົ້າສູ່ລະບົບອີກຄັ້ງຫຼັງຈາກເລີ່ມຄອມພິວເຕີເຄື່ອງນີ້ໃໝ່.",
+  "desktop.account.try_again": "ລອງອີກຄັ້ງ",
+  "desktop.account.keystore.spent": "ລະຫັດທີ່ທ່ານເພິ່ນອະນຸມັດໄປແລ້ວຖືກໃຊ້ໝົດແລ້ວ ແລະ ບໍ່ສາມາດພິມເຂົ້າໄປໃໝ່ໄດ້. ກົດ ລອງອີກຄັ້ງ ເພື່ອຮັບລະຫັດໃໝ່.",
+  "desktop.account.support.title": "ລາຍລະອຽດສຳລັບການສະໜັບສະໜູນ",
+  "desktop.account.support.copy": "ສຳເນົາລາຍລະອຽດ",
+  "desktop.account.support.copied": "ສຳເນົາແລ້ວ",
   "desktop.carry.title": "ກຳລັງຕັ້ງຄ່າ CadCraft Studio",
   "desktop.carry.text": "ກຳລັງນຳການຕັ້ງຄ່າ, ໄຟລ໌ຫຼ້າສຸດ ແລະ ສຳເນົາກູ້ຄືນຈາກແອັບແຍກຕ່າງຫາກທີ່ເຄີຍຕິດຕັ້ງໄວ້ກ່ອນໜ້ານີ້ມາໃຫ້."
 }

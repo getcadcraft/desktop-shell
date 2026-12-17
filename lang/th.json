@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "คอมพิวเตอร์นี้ถูกออกจากระบบบน getcadcraft.com เข้าสู่ระบบอีกครั้งเพื่อใช้แบบบนคลาวด์ของคุณ ไม่มีอะไรบนคอมพิวเตอร์นี้หาย",
   "desktop.reason.offline_signout": "ออกจากระบบบนคอมพิวเตอร์นี้แล้ว เข้าถึงเว็บไซต์ไม่ได้: การเข้าสู่ระบบนี้ยังปรากฏที่ getcadcraft.com/account/security ซึ่งคุณนำออกได้",
   "desktop.reason.keystore": "ที่เก็บข้อมูลรับรองของคอมพิวเตอร์เครื่องนี้ปฏิเสธการเข้าสู่ระบบ",
+  "desktop.reason.keystore_none": "ไม่มีบริการ keyring ทำงานอยู่บนคอมพิวเตอร์เครื่องนี้ จึงไม่มีที่เก็บการเข้าสู่ระบบของคุณอย่างปลอดภัย ติดตั้งหนึ่งตัว (บน Linux desktop ส่วนใหญ่ แพ็กเกจชื่อ gnome-keyring) รีสตาร์ตเซสชัน แล้วลองอีกครั้ง",
+  "desktop.reason.keystore_locked": "keyring ของคุณถูกล็อก หรือหน้าต่างปลดล็อกถูกปิดไปแล้ว ปลดล็อก (มักจะขอรหัสผ่านการเข้าสู่ระบบของคุณ) แล้วลองอีกครั้ง",
+  "desktop.reason.keystore_flatpak": "Flatpak นี้ไม่ได้รับอนุญาตให้เข้าถึง keyring ของคุณ ให้รันคำสั่งนี้ครั้งเดียวในเทอร์มินัล: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio ตรวจสอบว่าบริการ keyring เช่น GNOME Keyring กำลังทำงานอยู่ รีสตาร์ต Studio แล้วลองอีกครั้ง",
+  "desktop.reason.keystore_session": "เข้าสู่ระบบสำหรับเซสชันนี้เท่านั้น: ไม่มี keyring ใดยอมรับการเข้าสู่ระบบ ดังนั้นคุณจะถูกขอให้เข้าสู่ระบบอีกครั้งหลังจากรีสตาร์ตคอมพิวเตอร์เครื่องนี้",
+  "desktop.account.try_again": "ลองอีกครั้ง",
+  "desktop.account.keystore.spent": "รหัสที่คุณเพิ่งอนุมัติถูกใช้ไปแล้วและไม่สามารถพิมพ์ซ้ำได้ ลองอีกครั้ง จะได้รหัสใหม่",
+  "desktop.account.support.title": "รายละเอียดสำหรับฝ่ายสนับสนุน",
+  "desktop.account.support.copy": "คัดลอกรายละเอียด",
+  "desktop.account.support.copied": "คัดลอกแล้ว",
   "desktop.carry.title": "กำลังตั้งค่า CadCraft Studio",
   "desktop.carry.text": "กำลังนำการตั้งค่า ไฟล์ล่าสุด และสำเนากู้คืนจากแอปแยกที่ติดตั้งไว้ก่อนหน้ามาไว้ใน Studio"
 }

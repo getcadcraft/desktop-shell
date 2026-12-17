@@ -330,6 +330,25 @@ ok(calls.some((c) => c.cmd === 'cc_set_fullscreen' && c.args.on === true), 'full
   ok(webkitAsked === 1, 'macOS: other elements → WebKit\'s own element fullscreen');
 }
 
+// 0.15.1: on Android the bridge answers SpeechRecognition.available() and install() itself, before any page script. The system web
+// view (145) has both with no service behind them; reaching the real ones ends the page's process and Android then ends Studio.
+{
+  const run = (ua) => {
+    let reached = 0;
+    const SR = function () {}; SR.available = async () => { reached++; return 'available'; }; SR.install = async () => { reached++; return true; };
+    const w = { __TAURI_INTERNALS__: { invoke }, __ccShellFlags: {}, SpeechRecognition: SR, webkitSpeechRecognition: SR };
+    w.window = w;
+    vm.runInContext(fs.readFileSync(path.join(HERE, '../bridge/bridge.js'), 'utf8'),
+      vm.createContext({ window: w, navigator: { userAgent: ua }, document: { addEventListener() {} }, Uint8Array, ArrayBuffer, DataView, Error, TypeError, Object, Array, String, JSON, Promise, encodeURIComponent, TextEncoder, TextDecoder }));
+    return { SR, reached: () => reached };
+  };
+  const a = run('Mozilla/5.0 (Linux; Android 16; Pixel Tablet; wv) AppleWebKit/537.36 Chrome/145.0.7632.218 Safari/537.36');
+  ok(await a.SR.available({ langs: ['en-US'], processLocally: true }) === 'unavailable' && await a.SR.install({ langs: ['en-US'] }) === false && a.reached() === 0,
+    'Android: SpeechRecognition.available() says unavailable and install() false, and the web view\'s own are never reached');
+  const d = run('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/145.0.0.0 Safari/537.36');
+  ok(await d.SR.available({}) === 'available' && d.reached() === 1, 'not Android: SpeechRecognition.available() is left alone');
+}
+
 // A build without sign-in (shell.json account:false → window.__ccShellFlags) has no account or cloud.
 {
   const w2 = { __TAURI_INTERNALS__: { invoke }, __ccShellFlags: { account: false } };

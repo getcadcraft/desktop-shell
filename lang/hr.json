@@ -30,6 +30,15 @@
   "desktop.reason.revoked": "Ovo računalo je odjavljeno na getcadcraft.com. Prijavite se ponovno da biste koristili svoje crteže u oblaku; ništa na ovom računalu nije izgubljeno.",
   "desktop.reason.offline_signout": "Odjavljeni ste na ovom računalu. Web-mjesto nije bilo dostupno: prijava je i dalje navedena na getcadcraft.com/account/security, gdje je možete ukloniti.",
   "desktop.reason.keystore": "Pohrana vjerodajnica ovog računala odbila je prijavu.",
+  "desktop.reason.keystore_none": "Na ovom računalu nije pokrenuta usluga privjeska za ključeve, pa nema sigurnog mjesta za čuvanje vaše prijave. Instalirajte je (na većini Linux radnih okruženja paket se zove gnome-keyring), ponovno pokrenite sesiju, zatim pokušajte ponovo.",
+  "desktop.reason.keystore_locked": "Vaš privjesak za ključeve je zaključan ili je vrijeme za otključavanje isteklo. Otključajte ga (obično traži lozinku za prijavu), zatim pokušajte ponovo.",
+  "desktop.reason.keystore_flatpak": "Ovaj Flatpak nema dopuštenje za pristup vašem privjesku za ključeve. Jednom pokrenite ovu naredbu u terminalu: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Provjerite da je usluga privjeska za ključeve, primjerice GNOME Keyring, pokrenuta, ponovno pokrenite Studio, zatim pokušajte ponovo.",
+  "desktop.reason.keystore_session": "Prijavljeni ste samo za ovu sesiju: nijedan privjesak za ključeve nije prihvatio prijavu, pa ćete se morati ponovno prijaviti nakon ponovnog pokretanja ovog računala.",
+  "desktop.account.try_again": "Pokušaj ponovo",
+  "desktop.account.keystore.spent": "Kod koji ste upravo odobrili je iskorišten i ne može se ponovno upisati. Pokušaj ponovo daje novi kod.",
+  "desktop.account.support.title": "Pojedinosti za podršku",
+  "desktop.account.support.copy": "Kopiraj pojedinosti",
+  "desktop.account.support.copied": "Kopirano",
   "desktop.carry.title": "Postavljanje CadCraft Studija",
   "desktop.carry.text": "Prenose se vaše postavke, nedavne datoteke i kopije za oporavak iz zasebnih aplikacija instaliranih prije."
 }

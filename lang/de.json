@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Dieser Computer wurde auf getcadcraft.com abgemeldet. Melden Sie sich erneut an, um Ihre Cloud-Zeichnungen zu nutzen; auf diesem Computer ist nichts verloren gegangen.",
   "desktop.reason.offline_signout": "Auf diesem Computer abgemeldet. Die Website war nicht erreichbar: Die Anmeldung steht auch unter getcadcraft.com/account/security und kann dort entfernt werden.",
   "desktop.reason.keystore": "Der Anmeldedatenspeicher dieses Computers hat die Anmeldung abgelehnt.",
+  "desktop.reason.keystore_none": "Auf diesem Computer läuft kein Schlüsselbund-Dienst, daher gibt es keinen sicheren Ort, an dem Ihre Anmeldung gespeichert werden kann. Installieren Sie einen (auf den meisten Linux-Desktops heißt das Paket gnome-keyring), starten Sie Ihre Sitzung neu und versuchen Sie es dann erneut.",
+  "desktop.reason.keystore_locked": "Ihr Schlüsselbund ist gesperrt oder das Zeitfenster zum Entsperren wurde geschlossen. Entsperren Sie ihn (meist wird Ihr Anmeldepasswort abgefragt) und versuchen Sie es dann erneut.",
+  "desktop.reason.keystore_flatpak": "Diesem Flatpak ist der Zugriff auf Ihren Schlüsselbund nicht erlaubt. Führen Sie dies einmal in einem Terminal aus: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Achten Sie darauf, dass ein Schlüsselbund-Dienst wie GNOME Keyring läuft, starten Sie Studio neu und versuchen Sie es dann erneut.",
+  "desktop.reason.keystore_session": "Nur für diese Sitzung angemeldet: Kein Schlüsselbund hat die Anmeldung akzeptiert. Nach einem Neustart dieses Computers werden Sie daher erneut zur Anmeldung aufgefordert.",
+  "desktop.account.try_again": "Erneut versuchen",
+  "desktop.account.keystore.spent": "Der gerade bestätigte Code ist bereits verbraucht und kann nicht erneut eingegeben werden. Mit „Erneut versuchen“ erhalten Sie einen neuen.",
+  "desktop.account.support.title": "Details für den Support",
+  "desktop.account.support.copy": "Details kopieren",
+  "desktop.account.support.copied": "Kopiert",
   "desktop.carry.title": "CadCraft Studio wird eingerichtet",
   "desktop.carry.text": "Ihre Einstellungen, zuletzt verwendeten Dateien und Wiederherstellungskopien aus den zuvor installierten einzelnen Apps werden übernommen."
 }

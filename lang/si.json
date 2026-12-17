@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "මෙම පරිගණකය getcadcraft.com හි පිටවන ලදී. ඔබේ cloud ඇඳීම් භාවිත කිරීමට නැවත පුරනය වන්න; මෙම පරිගණකයේ කිසිවක් නැති වී නැත.",
   "desktop.reason.offline_signout": "මෙම පරිගණකයෙන් පිටවන ලදී. වෙබ් අඩවියට සම්බන්ධ විය නොහැකි විය: මෙම පුරනය වීම getcadcraft.com/account/security හි ද ලැයිස්තුගත වී ඇත, එහිදී ඔබට එය ඉවත් කළ හැක.",
   "desktop.reason.keystore": "මෙම පරිගණකයේ අක්තපත්‍ර ගබඩාව පුරනය වීම ප්‍රතික්ෂේප කළේය.",
+  "desktop.reason.keystore_none": "මෙම පරිගණකයේ keyring සේවාවක් ක්‍රියාත්මක නොවන නිසා, ඔබේ පිවිසීම ආරක්ෂිතව තබා ගැනීමට ස්ථානයක් නැත. එය ස්ථාපනය කරන්න (බොහෝ Linux ඩෙස්ක්ටොප් වල පැකේජය නම gnome-keyring වේ), ඔබේ සැසිය නැවත ආරම්භ කර, ඉන්පසු නැවත උත්සාහ කරන්න.",
+  "desktop.reason.keystore_locked": "ඔබේ keyring අගුලු දමා ඇත, නැතහොත් එහි අගුලු හැරීමේ කාල සීමාව අවසන් වී ඇත. එය අගුලු හරින්න (සාමාන්‍යයෙන් ඔබේ පිවිසුම් මුරපදය ඉල්ලයි), ඉන්පසු නැවත උත්සාහ කරන්න.",
+  "desktop.reason.keystore_flatpak": "මෙම Flatpak ට ඔබේ keyring වෙත ප්‍රවේශ වීමට අවසර නැත. ටර්මිනලයේ එක් වරක් මෙය රන් කරන්න: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. GNOME Keyring වැනි keyring සේවාවක් ක්‍රියාත්මක වන බවට සහතික වන්න, Studio නැවත ආරම්භ කර, ඉන්පසු නැවත උත්සාහ කරන්න.",
+  "desktop.reason.keystore_session": "මෙම සැසිය සඳහා පමණක් පිවිසී ඇත: කිසිදු keyring එක මෙම පිවිසීම පිළිගෙන නැත, එබැවින් මෙම පරිගණකය නැවත ආරම්භ කළ පසු නැවත පිවිසීමට ඔබෙන් ඉල්ලනු ඇත.",
+  "desktop.account.try_again": "නැවත උත්සාහ කරන්න",
+  "desktop.account.keystore.spent": "ඔබ දැන් අනුමත කළ කේතය භාවිතා කර අවසන් වී ඇති අතර නැවත ටයිප් කළ නොහැක. නැවත උත්සාහ කරන්න යන්න මගින් නව කේතයක් ලබා දේ.",
+  "desktop.account.support.title": "සහාය සඳහා විස්තර",
+  "desktop.account.support.copy": "විස්තර පිටපත් කරන්න",
+  "desktop.account.support.copied": "පිටපත් කරන ලදී",
   "desktop.carry.title": "CadCraft Studio සකසමින්",
   "desktop.carry.text": "වෙන වෙනම, කලින් ස්ථාපනය කළ යෙදුම් වලින් ඔබේ සැකසීම්, මෑත ගොනු සහ ප්‍රතිසාධන පිටපත් ගෙන එමින්."
 }

@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Denne computer blev logget ud på getcadcraft.com. Log ind igen for at bruge dine skytegninger; intet på denne computer er gået tabt.",
   "desktop.reason.offline_signout": "Logget ud på denne computer. Hjemmesiden kunne ikke nås: login'et står også på getcadcraft.com/account/security, hvor du kan fjerne det.",
   "desktop.reason.keystore": "Denne computers legitimationslager afviste login.",
+  "desktop.reason.keystore_none": "Der kører ingen nøgleringstjeneste på denne computer, så der er intet sikkert sted at gemme dit log ind. Installér en (på de fleste Linux-desktops hedder pakken gnome-keyring), genstart din session, og prøv igen.",
+  "desktop.reason.keystore_locked": "Din nøglering er låst, eller dens oplåsningsvindue er lukket. Lås den op (den beder normalt om din loginadgangskode), og prøv igen.",
+  "desktop.reason.keystore_flatpak": "Denne Flatpak har ikke adgang til din nøglering. Kør dette én gang i en terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Sørg for, at en nøgleringstjeneste som GNOME Keyring kører, genstart Studio, og prøv igen.",
+  "desktop.reason.keystore_session": "Logget ind kun for denne session: ingen nøglering accepterede log ind, så du skal logge ind igen, efter du har genstartet denne computer.",
+  "desktop.account.try_again": "Prøv igen",
+  "desktop.account.keystore.spent": "Koden du lige godkendte er brugt op og kan ikke indtastes igen. Prøv igen giver dig en ny.",
+  "desktop.account.support.title": "Detaljer til support",
+  "desktop.account.support.copy": "Kopiér detaljer",
+  "desktop.account.support.copied": "Kopieret",
   "desktop.carry.title": "Gør CadCraft Studio klar",
   "desktop.carry.text": "Henter dine indstillinger, seneste filer og gendannelseskopier med fra de separate apps, der var installeret før."
 }

@@ -1184,6 +1184,9 @@ fn account_window(app: &AppHandle) -> Result<(), String> {
         .resizable(false)
         .focused(true)
         .center();
+    // FX.1342 (s-3021, Mac, still in 0.15): as a child of the Studio window it stayed out of sight until Studio was minimized and restored,
+    // and show() + set_focus() below did not change that. On macOS it is now a window of its own. Found by reading; not yet run on a Mac.
+    #[cfg(not(target_os = "macos"))]
     if let Some(main) = app.get_webview_window("main") {
         b = b.parent(&main).map_err(|e| e.to_string())?;
     }

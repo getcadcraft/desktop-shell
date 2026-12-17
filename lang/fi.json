@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Tämä tietokone kirjattiin ulos sivustolla getcadcraft.com. Kirjaudu sisään uudelleen käyttääksesi pilvipiirustuksiasi; mitään ei menetetty tällä tietokoneella.",
   "desktop.reason.offline_signout": "Kirjattu ulos tällä tietokoneella. Verkkosivustoon ei saatu yhteyttä: kirjautuminen on edelleen listattu osoitteessa getcadcraft.com/account/security, jossa voit poistaa sen.",
   "desktop.reason.keystore": "Tämän tietokoneen tunnistetietojen säilö hylkäsi kirjautumisen.",
+  "desktop.reason.keystore_none": "Tällä tietokoneella ei ole käynnissä avainnippupalvelua, joten kirjautumista ei voi tallentaa turvallisesti. Asenna avainnippupalvelu (useimmilla Linux-työpöydillä paketin nimi on gnome-keyring), käynnistä istunto uudelleen ja yritä sitten uudelleen.",
+  "desktop.reason.keystore_locked": "Avainnippu on lukittu tai sen lukituksen avausikkuna on suljettu. Avaa lukitus (se pyytää yleensä kirjautumissalasanaa) ja yritä sitten uudelleen.",
+  "desktop.reason.keystore_flatpak": "Tämä Flatpak ei saa yhteyttä avainnippuun. Suorita tämä kerran päätteessä: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Varmista, että avainnippupalvelu, kuten GNOME Keyring, on käynnissä, käynnistä Studio uudelleen ja yritä sitten uudelleen.",
+  "desktop.reason.keystore_session": "Kirjautuminen on voimassa vain tälle istunnolle: mikään avainnippu ei hyväksynyt kirjautumista, joten kirjautuminen pitää tehdä uudelleen tämän tietokoneen käynnistyksen jälkeen.",
+  "desktop.account.try_again": "Yritä uudelleen",
+  "desktop.account.keystore.spent": "Juuri hyväksytty koodi on käytetty eikä sitä voi syöttää uudelleen. Painike Yritä uudelleen luo uuden koodin.",
+  "desktop.account.support.title": "Tiedot tukea varten",
+  "desktop.account.support.copy": "Kopioi tiedot",
+  "desktop.account.support.copied": "Kopioitu",
   "desktop.carry.title": "CadCraft Studion valmistelu",
   "desktop.carry.text": "Tuodaan aiemmin asennettujen erillisten sovellusten asetukset, viimeisimmät tiedostot ja palautuskopiot."
 }

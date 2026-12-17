@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Bu kompyuter getcadcraft.com saytida tizimdan chiqarildi. Bulutli chizmalaringizdan foydalanish uchun qayta kiring; bu kompyuterdagi hech narsa yoʻqolmadi.",
   "desktop.reason.offline_signout": "Bu kompyuterda tizimdan chiqildi. Veb-saytga ulanib boʻlmadi: kirish getcadcraft.com/account/security sahifasida ham koʻrsatilgan, u yerdan oʻchirishingiz mumkin.",
   "desktop.reason.keystore": "Bu kompyuterning kalit saqlagichi kirishni rad etdi.",
+  "desktop.reason.keystore_none": "Bu kompyuterda kalit xotirasi xizmati ishlamayapti, shuning uchun kirish maʼlumotlaringizni xavfsiz saqlash joyi yoʻq. Uni oʻrnating (aksariyat Linux ish stollarida paket nomi gnome-keyring), seansni qayta ishga tushiring, soʻng yana urinib koʻring.",
+  "desktop.reason.keystore_locked": "Kalit xotirasi qulflangan yoki uni ochish vaqti tugagan. Uni oching (odatda tizimga kirish parolingizni soʻraydi), soʻng yana urinib koʻring.",
+  "desktop.reason.keystore_flatpak": "Bu Flatpakka kalit xotirasiga kirishga ruxsat berilmagan. Terminalda bir marta quyidagini bajaring: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. GNOME Keyring kabi kalit xotirasi xizmati ishlayotganiga ishonch hosil qiling, Studioni qayta ishga tushiring, soʻng yana urinib koʻring.",
+  "desktop.reason.keystore_session": "Kirish faqat ushbu seans uchun saqlandi: hech bir kalit xotirasi kirishni qabul qilmadi, shuning uchun kompyuterni qayta ishga tushirgandan keyin yana kirishingiz soʻraladi.",
+  "desktop.account.try_again": "Qayta urinish",
+  "desktop.account.keystore.spent": "Siz tasdiqlagan kod allaqachon ishlatilgan va qayta kiritib boʻlmaydi. Qayta urinish sizga yangi kod beradi.",
+  "desktop.account.support.title": "Qoʻllab-quvvatlash uchun tafsilotlar",
+  "desktop.account.support.copy": "Tafsilotlarni nusxalash",
+  "desktop.account.support.copied": "Nusxalandi",
   "desktop.carry.title": "CadCraft Studio sozlanmoqda",
   "desktop.carry.text": "Oldin oʻrnatilgan alohida ilovalardan sozlamalar, oxirgi fayllar va tiklash nusxalari koʻchirilmoqda."
 }

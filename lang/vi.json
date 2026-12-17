@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "Máy tính này đã bị đăng xuất trên getcadcraft.com. Đăng nhập lại để dùng các bản vẽ trên đám mây; không có gì trên máy tính này bị mất.",
   "desktop.reason.offline_signout": "Đã đăng xuất trên máy tính này. Không kết nối được tới trang web: việc đăng nhập cũng được liệt kê tại getcadcraft.com/account/security, nơi bạn có thể gỡ nó.",
   "desktop.reason.keystore": "Kho thông tin xác thực của máy tính này đã từ chối việc đăng nhập.",
+  "desktop.reason.keystore_none": "Máy tính này không có dịch vụ keyring nào đang chạy, nên không có nơi an toàn để lưu thông tin đăng nhập của bạn. Hãy cài đặt một dịch vụ keyring (trên hầu hết máy tính Linux, gói có tên là gnome-keyring), khởi động lại phiên làm việc, rồi thử lại.",
+  "desktop.reason.keystore_locked": "Keyring của bạn đang bị khóa, hoặc cửa sổ mở khóa đã đóng. Hãy mở khóa (thường sẽ hỏi mật khẩu đăng nhập của bạn), rồi thử lại.",
+  "desktop.reason.keystore_flatpak": "Flatpak này không được phép truy cập keyring của bạn. Chạy lệnh này một lần trong terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Đảm bảo một dịch vụ keyring như GNOME Keyring đang chạy, khởi động lại Studio, rồi thử lại.",
+  "desktop.reason.keystore_session": "Chỉ đăng nhập cho phiên này: không có keyring nào chấp nhận thông tin đăng nhập, nên bạn sẽ được yêu cầu đăng nhập lại sau khi khởi động lại máy tính này.",
+  "desktop.account.try_again": "Thử lại",
+  "desktop.account.keystore.spent": "Mã bạn vừa phê duyệt đã được dùng và không thể nhập lại. Thử lại sẽ cấp cho bạn một mã mới.",
+  "desktop.account.support.title": "Chi tiết để hỗ trợ",
+  "desktop.account.support.copy": "Sao chép chi tiết",
+  "desktop.account.support.copied": "Đã sao chép",
   "desktop.carry.title": "Đang thiết lập CadCraft Studio",
   "desktop.carry.text": "Đang chuyển cài đặt, tệp gần đây và bản khôi phục từ các ứng dụng riêng đã cài trước đây."
 }

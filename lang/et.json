@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Sellest arvutist logiti veebilehel getcadcraft.com välja. Pilvejooniste kasutamiseks logi uuesti sisse. Selles arvutis ei kadunud midagi.",
   "desktop.reason.offline_signout": "Sellest arvutist logiti välja. Veebilehega ei õnnestunud ühendust luua. Sisselogimine on loetletud ka lehel getcadcraft.com/account/security, kust saad selle eemaldada.",
   "desktop.reason.keystore": "Selle arvuti volituste hoidla keeldus sisselogimisest.",
+  "desktop.reason.keystore_none": "Selles arvutis ei tööta ühtegi võtmehoidla teenust, seega pole kohta, kuhu sisselogimist turvaliselt salvestada. Installi see (enamikul Linuxi töölauadel on pakett nimega gnome-keyring), taaslae seanss ja proovi uuesti.",
+  "desktop.reason.keystore_locked": "Sinu võtmehoidla on lukus või selle lukustusaken on suletud. Ava lukk (tavaliselt küsitakse sisselogimise parooli) ja proovi uuesti.",
+  "desktop.reason.keystore_flatpak": "Sellel Flatpakil pole luba võtmehoidlale ligi pääseda. Käivita see üks kord terminalis: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Veendu, et võtmehoidla teenus, näiteks GNOME Keyring, töötab, taaskäivita Studio ja proovi uuesti.",
+  "desktop.reason.keystore_session": "Sisse logitud ainult selleks seansiks: ükski võtmehoidla ei võtnud sisselogimist vastu, seega palutakse sind pärast selle arvuti taaskäivitamist uuesti sisse logida.",
+  "desktop.account.try_again": "Proovi uuesti",
+  "desktop.account.keystore.spent": "Sinu just kinnitatud kood on juba kasutatud ega saa uuesti sisestada. Nupp „Proovi uuesti“ annab uue koodi.",
+  "desktop.account.support.title": "Üksikasjad toetusele",
+  "desktop.account.support.copy": "Kopeeri üksikasjad",
+  "desktop.account.support.copied": "Kopeeritud",
   "desktop.carry.title": "CadCraft Studio seadistamine",
   "desktop.carry.text": "Tuuakse üle varem paigaldatud eraldiseisvatest rakendustest sinu sätted, hiljutised failid ja taastekoopiad."
 }

@@ -1,7 +1,7 @@
 {
   "@locale": "es-MX",
-  "@name": "Español (México) — borrador",
-  "@note": "Draft translation (2026-10-14, session desktop, machine-made from en.json with tools/lang/glossary/es-MX.md). Not yet reviewed by a native speaker.",
+  "@name": "Español (México)",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "desktop.account.title": "Iniciar sesión en getcadcraft.com",
   "desktop.account.signed_out.text": "Al iniciar sesión, esta aplicación puede abrir y guardar sus dibujos en la nube. Aquí recibe un código corto y lo aprueba en el sitio web, en su propio navegador. No se escribe ni se copia nada secreto.",
   "desktop.account.get_code": "Obtener un código",
@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Se cerró la sesión de este equipo en getcadcraft.com. Vuelva a iniciar sesión para usar sus dibujos en la nube; no se perdió nada en este equipo.",
   "desktop.reason.offline_signout": "Sesión cerrada en este equipo. No se pudo contactar el sitio web: el inicio de sesión también aparece en getcadcraft.com/account/security, donde puede quitarlo.",
   "desktop.reason.keystore": "El almacén de credenciales de este equipo rechazó el inicio de sesión.",
+  "desktop.reason.keystore_none": "No hay ningún servicio de llavero en ejecución en este equipo, así que no hay un lugar seguro para guardar su inicio de sesión. Instale uno (en la mayoría de los escritorios Linux el paquete se llama gnome-keyring), reinicie su sesión y luego vuelva a intentarlo.",
+  "desktop.reason.keystore_locked": "Su llavero está bloqueado o se cerró su ventana de desbloqueo. Desbloquéelo (normalmente pide la contraseña de inicio de sesión) y luego vuelva a intentarlo.",
+  "desktop.reason.keystore_flatpak": "Este Flatpak no tiene permiso para acceder a su llavero. Ejecute esto una vez en una terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Asegúrese de que un servicio de llavero, como GNOME Keyring, esté en ejecución, reinicie Studio y luego vuelva a intentarlo.",
+  "desktop.reason.keystore_session": "Sesión iniciada solo para esta sesión: ningún llavero aceptó el inicio de sesión, así que se le pedirá que inicie sesión de nuevo después de reiniciar este equipo.",
+  "desktop.account.try_again": "Intentar de nuevo",
+  "desktop.account.keystore.spent": "El código que acaba de aprobar ya se usó y no se puede volver a escribir. Intentar de nuevo le dará uno nuevo.",
+  "desktop.account.support.title": "Detalles para soporte",
+  "desktop.account.support.copy": "Copiar detalles",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "Preparando CadCraft Studio",
   "desktop.carry.text": "Trayendo su configuración, sus archivos recientes y sus copias de recuperación de las aplicaciones separadas que tenía instaladas."
 }

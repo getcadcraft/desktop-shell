@@ -15,6 +15,7 @@
 //! No Tauri types in here: the shell's glue (windows, commands) lives with the code that opens the session, and
 //! `tools/live-test/` in the site repo builds this module on its own for the tests.
 
+pub mod addons;
 pub mod crypto;
 pub mod http;
 pub mod msg;

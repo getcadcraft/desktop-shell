@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Este computador foi desconectado em getcadcraft.com. Entre novamente para usar seus desenhos na nuvem; nada neste computador foi perdido.",
   "desktop.reason.offline_signout": "Você saiu neste computador. Não foi possível acessar o site: a entrada também aparece em getcadcraft.com/account/security, onde você pode removê-la.",
   "desktop.reason.keystore": "O armazenamento de credenciais deste computador recusou a entrada.",
+  "desktop.reason.keystore_none": "Nenhum serviço de chaveiro está em execução neste computador, então não há onde guardar seu acesso com segurança. Instale um (na maioria das áreas de trabalho Linux, o pacote se chama gnome-keyring), reinicie sua sessão e tente novamente.",
+  "desktop.reason.keystore_locked": "Seu chaveiro está bloqueado, ou sua janela de desbloqueio foi fechada. Desbloqueie-o (normalmente ele pede a senha de login) e tente novamente.",
+  "desktop.reason.keystore_flatpak": "Este Flatpak não tem permissão para acessar seu chaveiro. Execute este comando uma vez em um terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Verifique se um serviço de chaveiro, como o GNOME Keyring, está em execução, reinicie o Studio e tente novamente.",
+  "desktop.reason.keystore_session": "Entrou apenas para esta sessão: nenhum chaveiro aceitou o seu acesso, então você precisará entrar novamente depois de reiniciar este computador.",
+  "desktop.account.try_again": "Tentar novamente",
+  "desktop.account.keystore.spent": "O código que você acabou de aprovar já foi usado e não pode ser digitado novamente. Tentar novamente gera um novo.",
+  "desktop.account.support.title": "Detalhes para o suporte",
+  "desktop.account.support.copy": "Copiar detalhes",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "Configurando o CadCraft Studio",
   "desktop.carry.text": "Trazendo suas configurações, arquivos recentes e cópias de recuperação dos apps separados instalados antes."
 }

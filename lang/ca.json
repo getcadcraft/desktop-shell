@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "S'ha tancat la sessió d'aquest equip a getcadcraft.com. Torneu a iniciar la sessió per fer servir els vostres dibuixos del núvol; no s'ha perdut res d'aquest equip.",
   "desktop.reason.offline_signout": "S'ha tancat la sessió en aquest equip. No s'ha pogut contactar amb el lloc web: l'inici de sessió també figura a getcadcraft.com/account/security, d'on el podeu suprimir.",
   "desktop.reason.keystore": "L'emmagatzematge de credencials d'aquest equip ha rebutjat l'inici de sessió.",
+  "desktop.reason.keystore_none": "No hi ha cap servei de clauer en execució en aquest ordinador, així que no hi ha cap lloc segur on guardar l'inici de sessió. Instal·leu-ne un (en la majoria d'escriptoris Linux el paquet es diu gnome-keyring), reinicieu la sessió i torneu-ho a provar.",
+  "desktop.reason.keystore_locked": "El clauer està bloquejat, o s'ha tancat la finestra de desbloqueig. Desbloqueu-lo (normalment demana la contrasenya d'inici de sessió) i torneu-ho a provar.",
+  "desktop.reason.keystore_flatpak": "Aquest Flatpak no pot accedir al clauer. Executeu això una vegada en un terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Assegureu-vos que hi hagi en execució un servei de clauer com GNOME Keyring, reinicieu Studio i torneu-ho a provar.",
+  "desktop.reason.keystore_session": "Sessió iniciada només per a aquesta sessió: cap clauer no ha acceptat l'inici de sessió, així que se us demanarà que torneu a iniciar-la després de reiniciar aquest ordinador.",
+  "desktop.account.try_again": "Torna-ho a provar",
+  "desktop.account.keystore.spent": "El codi que acabeu d'aprovar ja s'ha utilitzat i no es pot tornar a introduir. Torna-ho a provar en genera un de nou.",
+  "desktop.account.support.title": "Detalls per a l'assistència",
+  "desktop.account.support.copy": "Copia els detalls",
+  "desktop.account.support.copied": "Copiat",
   "desktop.carry.title": "S'està configurant CadCraft Studio",
   "desktop.carry.text": "S'estan important la configuració, els fitxers recents i les còpies de recuperació de les aplicacions separades instal·lades abans."
 }

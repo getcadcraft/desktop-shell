@@ -1,5 +1,7 @@
 {
   "@locale": "gl",
+  "@name": "Galego",
+  "@note": "Draft translation, not yet reviewed by a native speaker",
   "desktop.account.title": "Iniciar sesión en getcadcraft.com",
   "desktop.account.signed_out.text": "Iniciar sesión permite que esta aplicación abra e garde os seus debuxos na nube. Aquí recibe un código curto e aprébao no sitio web, no seu propio navegador. Non se escribe nin se copia ningún dato secreto.",
   "desktop.account.get_code": "Obter un código",
@@ -27,6 +29,15 @@
   "desktop.reason.revoked": "Pecharon a sesión deste equipo en getcadcraft.com. Inicie sesión de novo para usar os seus debuxos na nube; non se perdeu nada neste equipo.",
   "desktop.reason.offline_signout": "Sesión pechada neste equipo. Non se puido contactar co sitio web: o inicio de sesión tamén aparece en getcadcraft.com/account/security, onde pode eliminalo.",
   "desktop.reason.keystore": "O almacén de credenciais deste equipo recusou o inicio de sesión.",
+  "desktop.reason.keystore_none": "Non hai ningún servizo de chaveiro en funcionamento neste computador, así que non hai onde gardar de forma segura o inicio de sesión. Instale un (na maioría dos escritorios Linux o paquete chámase gnome-keyring), reinicie a sesión e tente de novo.",
+  "desktop.reason.keystore_locked": "O seu chaveiro está bloqueado, ou pechouse a súa xanela de desbloqueo. Desbloqueeo (adoita pedir o contrasinal de acceso) e tente de novo.",
+  "desktop.reason.keystore_flatpak": "Este Flatpak non pode acceder ao seu chaveiro. Execute isto unha vez nun terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Asegúrese de que hai un servizo de chaveiro, como GNOME Keyring, en funcionamento, reinicie Studio e tente de novo.",
+  "desktop.reason.keystore_session": "Sesión iniciada só para esta sesión: ningún chaveiro aceptou o inicio de sesión, polo que se lle pedirá que inicie sesión de novo despois de reiniciar este computador.",
+  "desktop.account.try_again": "Tentar de novo",
+  "desktop.account.keystore.spent": "O código que acaba de aprobar xa se usou e non se pode volver escribir. Tentar de novo xera un novo.",
+  "desktop.account.support.title": "Detalles para o soporte técnico",
+  "desktop.account.support.copy": "Copiar detalles",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "Configurando CadCraft Studio",
   "desktop.carry.text": "Estase trasladando a configuración, os ficheiros recentes e as copias de recuperación das aplicacións separadas instaladas antes."
 }

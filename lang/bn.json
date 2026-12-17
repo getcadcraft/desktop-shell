@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "getcadcraft.com-এ এই কম্পিউটারের সাইন ইন বাতিল করা হয়েছে। ক্লাউড ড্রয়িং ব্যবহারের জন্য আবার সাইন ইন করুন; এই কম্পিউটারের কিছুই হারায়নি।",
   "desktop.reason.offline_signout": "এই কম্পিউটার থেকে সাইন আউট করা হয়েছে। ওয়েবসাইটে যোগাযোগ করা যায়নি: এই সাইন ইনটি getcadcraft.com/account/security-তেও তালিকাভুক্ত আছে, সেখান থেকে এটি সরাতে পারবেন।",
   "desktop.reason.keystore": "এই কম্পিউটারের ক্রেডেনশিয়াল স্টোর সাইন ইন প্রত্যাখ্যান করেছে।",
+  "desktop.reason.keystore_none": "এই কম্পিউটারে কোনো keyring সার্ভিস চালু নেই, তাই আপনার সাইন-ইন নিরাপদে রাখার কোনো জায়গা নেই। একটি ইনস্টল করুন (বেশিরভাগ Linux ডেস্কটপে প্যাকেজের নাম gnome-keyring), আপনার সেশন পুনরায় চালু করুন, তারপর আবার চেষ্টা করুন।",
+  "desktop.reason.keystore_locked": "আপনার keyring লক করা আছে, অথবা এর আনলক করার সময়সীমা শেষ হয়ে গেছে। এটি আনলক করুন (সাধারণত আপনার লগইন পাসওয়ার্ড চায়), তারপর আবার চেষ্টা করুন।",
+  "desktop.reason.keystore_flatpak": "এই Flatpak-কে আপনার keyring-এ পৌঁছানোর অনুমতি নেই। একবার একটি টার্মিনালে এটি চালান: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio। নিশ্চিত করুন GNOME Keyring-এর মতো একটি keyring সার্ভিস চালু আছে, Studio পুনরায় চালু করুন, তারপর আবার চেষ্টা করুন।",
+  "desktop.reason.keystore_session": "শুধু এই সেশনের জন্য সাইন-ইন করা হয়েছে: কোনো keyring এই সাইন-ইন গ্রহণ করেনি, তাই এই কম্পিউটার পুনরায় চালু করার পর আপনাকে আবার সাইন-ইন করতে বলা হবে।",
+  "desktop.account.try_again": "আবার চেষ্টা করুন",
+  "desktop.account.keystore.spent": "আপনি এইমাত্র অনুমোদন করা কোডটি ইতিমধ্যে ব্যবহৃত হয়ে গেছে এবং এটি আর টাইপ করা যাবে না। আবার চেষ্টা করুন চাপলে একটি নতুন কোড পাওয়া যাবে।",
+  "desktop.account.support.title": "সাপোর্টের জন্য বিবরণ",
+  "desktop.account.support.copy": "বিবরণ কপি করুন",
+  "desktop.account.support.copied": "কপি হয়েছে",
   "desktop.carry.title": "CadCraft Studio সেটআপ করা হচ্ছে",
   "desktop.carry.text": "আগে ইনস্টল করা আলাদা অ্যাপগুলো থেকে আপনার সেটিংস, সাম্প্রতিক ফাইল ও রিকভারি কপি Studio-তে আনা হচ্ছে।"
 }

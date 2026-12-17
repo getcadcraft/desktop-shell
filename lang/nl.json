@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Deze computer is op getcadcraft.com afgemeld. Meld u opnieuw aan om uw clouddocumenten te gebruiken; er is op deze computer niets verloren gegaan.",
   "desktop.reason.offline_signout": "Afgemeld op deze computer. De website kon niet worden bereikt: de aanmelding staat ook vermeld op getcadcraft.com/account/security, waar u haar kunt verwijderen.",
   "desktop.reason.keystore": "De sleutelopslag van deze computer heeft de aanmelding geweigerd.",
+  "desktop.reason.keystore_none": "Er draait geen sleutelhangerservice op deze computer, dus er is geen veilige plek om uw aanmelding op te slaan. Installeer er een (op de meeste Linux-desktops heet het pakket gnome-keyring), start uw sessie opnieuw en probeer het dan opnieuw.",
+  "desktop.reason.keystore_locked": "Uw sleutelhanger is vergrendeld, of het tijdvenster voor ontgrendelen is gesloten. Ontgrendel hem (meestal wordt om uw aanmeldwachtwoord gevraagd) en probeer het dan opnieuw.",
+  "desktop.reason.keystore_flatpak": "Deze Flatpak mag geen toegang krijgen tot uw sleutelhanger. Voer dit eenmalig uit in een terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Zorg dat een sleutelhangerservice zoals GNOME Keyring actief is, start Studio opnieuw en probeer het dan opnieuw.",
+  "desktop.reason.keystore_session": "Alleen voor deze sessie aangemeld: geen enkele sleutelhanger heeft de aanmelding geaccepteerd, dus u wordt gevraagd opnieuw aan te melden nadat u deze computer opnieuw hebt opgestart.",
+  "desktop.account.try_again": "Opnieuw proberen",
+  "desktop.account.keystore.spent": "De code die u zojuist hebt goedgekeurd is al gebruikt en kan niet opnieuw worden ingevoerd. Met Opnieuw proberen krijgt u een nieuwe code.",
+  "desktop.account.support.title": "Details voor support",
+  "desktop.account.support.copy": "Details kopiëren",
+  "desktop.account.support.copied": "Gekopieerd",
   "desktop.carry.title": "CadCraft Studio wordt ingesteld",
   "desktop.carry.text": "Uw instellingen, recente bestanden en herstelkopieën van de afzonderlijke apps die eerder waren geïnstalleerd, worden overgezet."
 }

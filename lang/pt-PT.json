@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "A sessão deste computador foi terminada em getcadcraft.com. Inicie sessão novamente para utilizar os seus desenhos na nuvem; nada se perdeu neste computador.",
   "desktop.reason.offline_signout": "Sessão terminada neste computador. Não foi possível contactar o site: o início de sessão continua listado em getcadcraft.com/account/security, onde o pode remover.",
   "desktop.reason.keystore": "O armazenamento de credenciais deste computador recusou o início de sessão.",
+  "desktop.reason.keystore_none": "Não há nenhum serviço de keyring em execução neste computador, por isso não existe um local seguro para guardar o seu início de sessão. Instale um (na maioria dos ambientes de trabalho Linux, o pacote chama-se gnome-keyring), reinicie a sessão e tente novamente.",
+  "desktop.reason.keystore_locked": "O seu keyring está bloqueado, ou a janela de desbloqueio foi fechada. Desbloqueie-o (normalmente pede a palavra-passe de início de sessão) e tente novamente.",
+  "desktop.reason.keystore_flatpak": "Esta Flatpak não tem permissão para aceder ao keyring. Execute isto uma vez num terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Certifique-se de que um serviço de keyring, como o GNOME Keyring, está em execução, reinicie o Studio e tente novamente.",
+  "desktop.reason.keystore_session": "Sessão iniciada só para esta sessão: nenhum keyring aceitou o início de sessão, pelo que terá de voltar a iniciar sessão depois de reiniciar este computador.",
+  "desktop.account.try_again": "Tentar novamente",
+  "desktop.account.keystore.spent": "O código que acabou de aprovar já foi utilizado e não pode ser introduzido de novo. Tentar novamente gera um novo código.",
+  "desktop.account.support.title": "Detalhes para o suporte",
+  "desktop.account.support.copy": "Copiar detalhes",
+  "desktop.account.support.copied": "Copiado",
   "desktop.carry.title": "A configurar o CadCraft Studio",
   "desktop.carry.text": "A trazer as suas definições, ficheiros recentes e cópias de recuperação das aplicações separadas instaladas anteriormente."
 }

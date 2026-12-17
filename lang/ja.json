@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "このコンピューターはgetcadcraft.comでサインアウトされました。クラウド上の図面を使うには、もう一度サインインしてください。このコンピューター上のデータは失われていません。",
   "desktop.reason.offline_signout": "このコンピューターでサインアウトしました。Webサイトに接続できなかったため、このサインインはgetcadcraft.com/account/securityにも残っています。そこで削除できます。",
   "desktop.reason.keystore": "このコンピューターの資格情報ストアがサインインを拒否しました。",
+  "desktop.reason.keystore_none": "このコンピューターではキーリングサービスが実行されていないため、サインイン情報を安全に保存する場所がありません。キーリングをインストールし（ほとんどのLinuxデスクトップではパッケージ名はgnome-keyringです）、セッションを再起動してから、もう一度お試しください。",
+  "desktop.reason.keystore_locked": "キーリングがロックされているか、ロック解除の期間が終了しています。ロックを解除し（通常はログインパスワードの入力を求められます）、もう一度お試しください。",
+  "desktop.reason.keystore_flatpak": "このFlatpakはキーリングへのアクセスが許可されていません。ターミナルで次のコマンドを一度実行してください: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio。GNOME Keyringなどのキーリングサービスが実行されていることを確認し、Studioを再起動してから、もう一度お試しください。",
+  "desktop.reason.keystore_session": "このセッションでのみサインインしています。キーリングがサインイン情報を受け入れなかったため、このコンピューターを再起動すると再度サインインを求められます。",
+  "desktop.account.try_again": "再試行",
+  "desktop.account.keystore.spent": "承認したコードは使用済みのため、再度入力することはできません。「再試行」を押すと新しいコードが発行されます。",
+  "desktop.account.support.title": "サポート用の詳細",
+  "desktop.account.support.copy": "詳細をコピー",
+  "desktop.account.support.copied": "コピーしました",
   "desktop.carry.title": "CadCraft Studioをセットアップしています",
   "desktop.carry.text": "以前にインストールした個別のアプリから、設定、最近使ったファイル、復元用コピーを引き継いでいます。"
 }

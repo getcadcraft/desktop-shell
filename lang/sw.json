@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Kompyuta hii ilitolewa kwenye getcadcraft.com. Ingia tena ili utumie michoro yako ya wingu; hakuna kitu kwenye kompyuta hii kilichopotea.",
   "desktop.reason.offline_signout": "Umetoka kwenye kompyuta hii. Tovuti haikuweza kufikiwa: kuingia huku pia kumeorodheshwa kwenye getcadcraft.com/account/security, ambako unaweza kukiondoa.",
   "desktop.reason.keystore": "Hifadhi ya vitambulisho ya kompyuta hii imekataa kuingia.",
+  "desktop.reason.keystore_none": "Hakuna huduma ya keyring inayoendesha kwenye kompyuta hii, kwa hiyo hakuna mahali salama pa kuhifadhi kuingia kwako. Isakinishe (kwenye mazingira mengi ya eneo-kazi la Linux kifurushi kinaitwa gnome-keyring), anzisha upya kipindi chako, kisha ujaribu tena.",
+  "desktop.reason.keystore_locked": "Keyring yako imefungwa, au dirisha lake la kufungua limefungwa. Ifungue (kwa kawaida inaomba nenosiri lako la kuingia), kisha ujaribu tena.",
+  "desktop.reason.keystore_flatpak": "Flatpak hii hairuhusiwi kufikia keyring yako. Endesha amri hii mara moja kwenye terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Hakikisha huduma ya keyring kama GNOME Keyring inaendesha, anzisha upya Studio, kisha ujaribu tena.",
+  "desktop.reason.keystore_session": "Umeingia kwa kipindi hiki pekee: hakuna keyring iliyokubali kuingia, kwa hiyo utaombwa kuingia tena baada ya kuanzisha upya kompyuta hii.",
+  "desktop.account.try_again": "Jaribu tena",
+  "desktop.account.keystore.spent": "Msimbo uliouidhinisha sasa umeshatumika na hauwezi kuandikwa tena. Jaribu tena kukupa msimbo mpya.",
+  "desktop.account.support.title": "Maelezo kwa msaada",
+  "desktop.account.support.copy": "Nakili maelezo",
+  "desktop.account.support.copied": "Imenakiliwa",
   "desktop.carry.title": "Inasanidi CadCraft Studio",
   "desktop.carry.text": "Inaleta mipangilio yako, faili za hivi karibuni na nakala za urejeshaji kutoka programu tofauti zilizosakinishwa awali."
 }

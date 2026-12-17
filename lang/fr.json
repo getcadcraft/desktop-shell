@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Cet ordinateur a été déconnecté sur getcadcraft.com. Reconnectez-vous pour utiliser vos dessins dans le cloud ; rien n'a été perdu sur cet ordinateur.",
   "desktop.reason.offline_signout": "Déconnecté sur cet ordinateur. Le site web est resté inaccessible : la connexion figure encore sur getcadcraft.com/account/security, où vous pouvez la retirer.",
   "desktop.reason.keystore": "Le magasin d'identifiants de cet ordinateur a refusé la connexion.",
+  "desktop.reason.keystore_none": "Aucun service de trousseau de clés n'est en cours d'exécution sur cet ordinateur, donc il n'existe aucun endroit sûr pour conserver votre connexion. Installez-en un (sur la plupart des bureaux Linux, le paquet s'appelle gnome-keyring), redémarrez votre session, puis réessayez.",
+  "desktop.reason.keystore_locked": "Votre trousseau de clés est verrouillé, ou sa fenêtre de déverrouillage a été fermée. Déverrouillez-le (il vous demande en général votre mot de passe de session), puis réessayez.",
+  "desktop.reason.keystore_flatpak": "Ce Flatpak n'est pas autorisé à accéder à votre trousseau de clés. Exécutez cette commande une seule fois dans un terminal : flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Vérifiez qu'un service de trousseau, comme GNOME Keyring, est en cours d'exécution, redémarrez Studio, puis réessayez.",
+  "desktop.reason.keystore_session": "Connecté pour cette session uniquement : aucun trousseau de clés n'a accepté la connexion, vous devrez donc vous reconnecter après avoir redémarré cet ordinateur.",
+  "desktop.account.try_again": "Réessayer",
+  "desktop.account.keystore.spent": "Le code que vous venez d'approuver est déjà utilisé et ne peut plus être saisi. Réessayer vous en fournit un nouveau.",
+  "desktop.account.support.title": "Détails pour l'assistance",
+  "desktop.account.support.copy": "Copier les détails",
+  "desktop.account.support.copied": "Copié",
   "desktop.carry.title": "Préparation de CadCraft Studio",
   "desktop.carry.text": "Reprise de vos paramètres, de vos fichiers récents et de vos copies de récupération depuis les applications séparées installées auparavant."
 }

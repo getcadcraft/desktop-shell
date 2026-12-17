@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Bu bilgisayarın oturumu getcadcraft.com üzerinde kapatıldı. Bulut çizimlerinizi kullanmak için yeniden oturum açın; bu bilgisayardaki hiçbir şey kaybolmadı.",
   "desktop.reason.offline_signout": "Bu bilgisayarda oturum kapatıldı. Web sitesine ulaşılamadı: oturum açma kaydı getcadcraft.com/account/security adresinde de listeleniyor; oradan kaldırabilirsiniz.",
   "desktop.reason.keystore": "Bu bilgisayarın kimlik bilgisi deposu oturum açmayı reddetti.",
+  "desktop.reason.keystore_none": "Bu bilgisayarda çalışan bir anahtarlık (keyring) hizmeti yok, bu yüzden oturum açma bilginizi güvenli bir yerde saklayamıyoruz. Bir tane yükleyin (çoğu Linux masaüstünde paketin adı gnome-keyring), oturumunuzu yeniden başlatın, sonra tekrar deneyin.",
+  "desktop.reason.keystore_locked": "Anahtarlığınız kilitli ya da kilit açma süresi doldu. Kilidini açın (genellikle oturum açma parolanızı ister), sonra tekrar deneyin.",
+  "desktop.reason.keystore_flatpak": "Bu Flatpak'in anahtarlığınıza erişmesine izin verilmiyor. Bir terminalde bunu bir kez çalıştırın: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. GNOME Keyring gibi bir anahtarlık hizmetinin çalıştığından emin olun, Studio'yu yeniden başlatın, sonra tekrar deneyin.",
+  "desktop.reason.keystore_session": "Yalnızca bu oturum için oturum açıldı: hiçbir anahtarlık oturum açmayı kabul etmedi, bu yüzden bilgisayarınızı yeniden başlattıktan sonra yeniden oturum açmanız istenecek.",
+  "desktop.account.try_again": "Yeniden dene",
+  "desktop.account.keystore.spent": "Az önce onayladığınız kod kullanıldı ve yeniden yazılamaz. Yeniden dene size yeni bir kod verir.",
+  "desktop.account.support.title": "Destek için ayrıntılar",
+  "desktop.account.support.copy": "Ayrıntıları kopyala",
+  "desktop.account.support.copied": "Kopyalandı",
   "desktop.carry.title": "CadCraft Studio kuruluyor",
   "desktop.carry.text": "Daha önce kurulan ayrı uygulamalardan ayarlarınız, son dosyalarınız ve kurtarma kopyaları aktarılıyor."
 }

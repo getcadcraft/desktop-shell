@@ -28,6 +28,15 @@
   "desktop.reason.revoked": "Komputer ini telah dilog keluar di getcadcraft.com. Log masuk semula untuk menggunakan lukisan awan anda; tiada apa-apa pada komputer ini yang hilang.",
   "desktop.reason.offline_signout": "Telah log keluar pada komputer ini. Laman web tidak dapat dihubungi: log masuk ini juga disenaraikan di getcadcraft.com/account/security, tempat anda boleh mengalih keluarnya.",
   "desktop.reason.keystore": "Stor kelayakan komputer ini menolak log masuk.",
+  "desktop.reason.keystore_none": "Tiada perkhidmatan keyring sedang berjalan pada komputer ini, jadi tiada tempat yang selamat untuk menyimpan log masuk anda. Pasang satu (pada kebanyakan desktop Linux, pakejnya dinamakan gnome-keyring), mulakan semula sesi anda, kemudian cuba lagi.",
+  "desktop.reason.keystore_locked": "Keyring anda dikunci, atau tetingkap buka kuncinya telah ditutup. Buka kuncinya (biasanya ia meminta kata laluan log masuk anda), kemudian cuba lagi.",
+  "desktop.reason.keystore_flatpak": "Flatpak ini tidak dibenarkan mencapai keyring anda. Jalankan arahan ini sekali dalam terminal: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Pastikan perkhidmatan keyring seperti GNOME Keyring sedang berjalan, mulakan semula Studio, kemudian cuba lagi.",
+  "desktop.reason.keystore_session": "Log masuk untuk sesi ini sahaja: tiada keyring yang menerima log masuk, jadi anda akan diminta log masuk semula selepas komputer ini dimulakan semula.",
+  "desktop.account.try_again": "Cuba lagi",
+  "desktop.account.keystore.spent": "Kod yang baru anda luluskan telah digunakan dan tidak boleh ditaip semula. Cuba lagi akan memberi anda kod baharu.",
+  "desktop.account.support.title": "Butiran untuk sokongan",
+  "desktop.account.support.copy": "Salin butiran",
+  "desktop.account.support.copied": "Disalin",
   "desktop.carry.title": "Menyediakan CadCraft Studio",
   "desktop.carry.text": "Memindahkan tetapan, fail terkini dan salinan pemulihan anda daripada aplikasi berasingan yang dipasang sebelum ini."
 }

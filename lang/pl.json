@@ -31,6 +31,15 @@
   "desktop.reason.revoked": "Ten komputer został wylogowany na getcadcraft.com. Zaloguj się ponownie, aby korzystać z rysunków w chmurze; nic na tym komputerze nie przepadło.",
   "desktop.reason.offline_signout": "Wylogowano na tym komputerze. Nie udało się połączyć ze stroną: logowanie jest też wymienione na getcadcraft.com/account/security, gdzie możesz je usunąć.",
   "desktop.reason.keystore": "Magazyn danych uwierzytelniających tego komputera odrzucił logowanie.",
+  "desktop.reason.keystore_none": "Na tym komputerze nie działa usługa pęku kluczy, więc nie ma bezpiecznego miejsca na przechowanie logowania. Zainstaluj ją (w większości pulpitów Linux pakiet nazywa się gnome-keyring), uruchom sesję ponownie, a następnie spróbuj ponownie.",
+  "desktop.reason.keystore_locked": "Twój pęk kluczy jest zablokowany albo jego okno odblokowania zostało zamknięte. Odblokuj go (zwykle pyta o hasło do konta), a następnie spróbuj ponownie.",
+  "desktop.reason.keystore_flatpak": "Ten Flatpak nie ma dostępu do pęku kluczy. Uruchom to raz w terminalu: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Upewnij się, że działa usługa pęku kluczy, taka jak GNOME Keyring, uruchom Studio ponownie, a następnie spróbuj ponownie.",
+  "desktop.reason.keystore_session": "Zalogowano tylko na czas tej sesji: żaden pęk kluczy nie przyjął logowania, więc po ponownym uruchomieniu tego komputera będziesz musiał zalogować się ponownie.",
+  "desktop.account.try_again": "Spróbuj ponownie",
+  "desktop.account.keystore.spent": "Kod, który przed chwilą zatwierdzono, został już wykorzystany i nie można go wpisać ponownie. Przycisk „Spróbuj ponownie” wygeneruje nowy.",
+  "desktop.account.support.title": "Szczegóły dla pomocy technicznej",
+  "desktop.account.support.copy": "Kopiuj szczegóły",
+  "desktop.account.support.copied": "Skopiowano",
   "desktop.carry.title": "Konfigurowanie CadCraft Studio",
   "desktop.carry.text": "Przenoszę ustawienia, ostatnie pliki i kopie odzyskiwania z osobnych aplikacji zainstalowanych wcześniej."
 }

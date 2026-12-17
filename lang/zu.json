@@ -29,6 +29,15 @@
   "desktop.reason.revoked": "Le khompyutha iphume ku-getcadcraft.com. Ngena futhi ukuze usebenzise imizobo yakho yefu; akukho okulahlekile kule khompyutha.",
   "desktop.reason.offline_signout": "Uphume kule khompyutha. Iwebhusayithi ayikwazanga ukufinyelelwa: ukungena kuphinde kudweshwe ku-getcadcraft.com/account/security, lapho ungakususa khona.",
   "desktop.reason.keystore": "Indawo yokugcina izitifiketi yalo kompyutha yenqabe ukungena.",
+  "desktop.reason.keystore_none": "Akukho isevisi yekhiye esebenzayo kulolu khompyutha, ngakho awukho indawo ephephile yokugcina ukungena kwakho. Faka enye (kuma-desktop amaningi e-Linux igama lephakheji lithi gnome-keyring), bese uqalisa kabusha isikhathi sakho sokusebenza, bese uzama futhi.",
+  "desktop.reason.keystore_locked": "Ikhiye lakho livaliwe, noma ifasitela lokuvula livaliwe.Livule (ngokuvamile libuza iphasiwedi yakho yokungena), bese uzama futhi.",
+  "desktop.reason.keystore_flatpak": "Le-Flatpak ayivunyelwe ukufinyelela ikhiye lakho. Yenza lokhu kanye kuterminali: flatpak override --user --talk-name=org.freedesktop.secrets com.getcadcraft.studio. Qinisekisa ukuthi isevisi yekhiye njenge-GNOME Keyring iyasebenza, qalisa kabusha i-Studio, bese uzama futhi.",
+  "desktop.reason.keystore_session": "Ungene kulesi sikhathi sokusebenza kuphela: akukho khiye elemukele ukungena kwakho, ngakho uzocelwa ukuthi ungene futhi uma uqalisa kabusha lo khompyutha.",
+  "desktop.account.try_again": "Zama futhi",
+  "desktop.account.keystore.spent": "Ikhodi oyigunyazile manje isisetshenziwe futhi ayikwazi ukuthayiswa futhi. Zama futhi ikunikeza enye entsha.",
+  "desktop.account.support.title": "Imininingwane yokusekela",
+  "desktop.account.support.copy": "Kopisha imininingwane",
+  "desktop.account.support.copied": "Kopishiwe",
   "desktop.carry.title": "Ilungiselela i-CadCraft Studio",
   "desktop.carry.text": "Kuletha izilungiselelo zakho, amafayela akamuva kanye namakhophi okubuyisa kusuka ezinhlelweni ezihlukile ezifakwe ngaphambili."
 }
